@@ -2,8 +2,6 @@
 something
 '''
 
-win_score = 100
-
 def transpose(board: list[list]) -> list[list]:
     """
     Creates new matrix with NxM instead of MxN
@@ -157,23 +155,28 @@ def permutation(board: list[list]) -> list[tuple[list, str]] | None:
     return correct_permutations
 
 
-def is_invariant(board: list[list]) -> list[tuple[list, str]] | None:
+def is_invariant(board: list[list],
+                 valid_symmetries:list[list]
+                 ) -> list[tuple[list, str]] | None:
     '''
     Finds all board symmetries under which the current board state remains unchanged
 
     :param board: list[list], A 2D list representing game board
+    :param numbered_board: list[list], A 2D list with numbered cells
 
     :return: list[tuple[list, str]] | None, A list of tuples with numbered boards
     and names of position and leave the board unchanged or None if the board is empty or invalid
 
 
     >>> board = [['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']]
-    >>> len(is_invariant(board)) in (1, 2, 4, 8)
+    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> len(is_invariant(board, valid_symmetries)) in (1, 2, 4, 8)
     True
-    >>> is_invariant(board)
+    >>> is_invariant(board, valid_symmetries)
     [([[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15]], '0')]
     >>> board = [['x', '', 'x'], ['', '0', ''], ['x', '', 'x']]
-    >>> len(is_invariant(board))
+    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> len(is_invariant(board, valid_symmetries))
     8
     '''
 
@@ -181,8 +184,6 @@ def is_invariant(board: list[list]) -> list[tuple[list, str]] | None:
         return None
 
     m, n = len(board), len(board[0])
-    numbered_board = create_numbered_board(board)
-    valid_symmetries = permutation(numbered_board)
 
     result = []
     for num_board, name in valid_symmetries:
@@ -218,7 +219,8 @@ def get_move_orbits(board:list[list],
     :return: list[tuple[int, int]], A list of unique represantation for each distinct orbit
 
     >>> board = [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']]
-    >>> len(get_move_orbits(board, is_invariant(board)))
+    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> len(get_move_orbits(board, is_invariant(board, valid_symmetries)))
     3
     '''
     m, n = len(board), len(board[0])
@@ -268,21 +270,23 @@ def get_cell_priority(m: int, n: int,
         row_priority = []
         for col in range(n):
             distance = ((rows_center- row)**2 + (cols_center - col)**2) ** 0.5
-            row_priority.append((win_in_line[row][col], -distance,))
+            row_priority.append((win_in_line[row][col], -distance))
 
         priorities.append(row_priority)
 
     return priorities
 
 
-def get_winning_lines(board: list[list]):
+def get_winning_lines(board: list[list], k:int, torus:bool=False):
     """
     someone owes me a code
     """
-    ...
+    k = torus
+    torus = k
+    return board
 
 
-def check_winner(board: list[list],
+def check_win(board: list[list],
                 winning_lines: list[list[tuple]],
                 move: tuple[int, int] = None) -> bool:
     '''
@@ -295,6 +299,14 @@ def check_winner(board: list[list],
 
     :return: bool, True for win, otherwise False
     
+    >>> winning_lines = [\
+    [(0, 0), (0, 1), (0, 2)], [(1, 0), (1, 1), (1, 2)], [(2, 0), (2, 1), (2, 2)],\
+    [(0, 0), (1, 0), (2, 0)], [(0, 1), (1, 1), (2, 1)], [(0, 2), (1, 2), (2, 2)],\
+    [(0, 0), (1, 1), (2, 2)], [(0, 2), (1, 1), (2, 0)],]
+    >>> board = [['x', 'x', 'x'], ['', '0', ''], ['x', '', 'x']]
+    >>> move = (0, 1)
+    >>> check_win(board, winning_lines, move)
+    True
     '''
     if move is None:
         return False
@@ -314,36 +326,113 @@ def check_winner(board: list[list],
 
     return False
 
+
+def cannonizer(board:list[list], valid_symmetries:list[list], current_player:str) -> str:
+    """
+    Finds canon postion for given board
+
+    :param board: list[list], A 2D list representing game board
+    :param valid_symmetries: list[list], A list of tuples with transformed board
+    and names of symmetries
+
+    :return: str, A canon postion on a board represented with string
+    """
+    m, n = len(board), len(board[0])
+
+    str_boards = []
+    for num_board, _ in valid_symmetries:
+        str_board = ''
+        for i in range(m):
+            for j in range(n):
+                pos_num = num_board[i][j]
+                orig_row = pos_num // n
+                orig_col = pos_num % n
+                cell = board[orig_row][orig_col]
+                str_board += cell if cell else '.'
+
+        str_boards.append(str_board)
+
+    return min(str_boards) + current_player
+
+
 def negamax(board:list[list],
+            win_score: int,
             current_player:str,
             winninng_lines:list[list[tuple]],
             cell_priority:list[tuple],
+            valid_symmetries:list[tuple[list, str]],
+            cache_table:dict[str, tuple[int, str]],
             move:tuple=None,
             alpha:float=float('-inf'),
             beta:float=float('inf'),
             depth:int = 0) -> int:
     """
-    Basic alpha-beta cutting with two scenario end of the game and recursive
+    Alpha-beta cutting with cache table two scenario end of the game and recursive
     Alpha-beta cuttig allows to shorten the game tree destroying not optimal variation
 
     :param board: list[list], A 2D list representing game board
+    :param win_score, int, A max grade for turn
     :param current_player: str, A sign of player 'x' or '0'
     :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
     :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
+    :param valid_symmetries: list[list], A list of tuples with transformed board
+    and names of symmetries
+    :param cache_table: dict[str, tuple[int, str]], A dict with canon positon as key
+    and tuple of limit and grade as value
     :param move: tuple[int, int], A move on board represented with tuple,
     at the start of the game is None
-    :param alpha: float, A lower bound of grading, at the start of the game is float('inf')
+    :param alpha: float, A lower bound of grading, at the start of the game is float('-inf')
     :param beta: float, An upper bound of grading, at the start of the game is float('inf')
     :param depth: int, A counter to make wins with less number of turns priority
     or make losing as long as possible
 
     :return: int, A grade of ideal played game
+
+    >>> board = [['' for _ in range(3)] for _ in range(3)]
+    >>> win_score = len(board) * len(board[0]) + 10
+    >>> winning_lines = [\
+    [(0, 0), (0, 1), (0, 2)], [(1, 0), (1, 1), (1, 2)], [(2, 0), (2, 1), (2, 2)],\
+    [(0, 0), (1, 0), (2, 0)], [(0, 1), (1, 1), (2, 1)], [(0, 2), (1, 2), (2, 2)],\
+    [(0, 0), (1, 1), (2, 2)], [(0, 2), (1, 1), (2, 0)]]
+    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> stabilizers = is_invariant(board, valid_symmetries)
+    >>> unique_moves = get_move_orbits(board, stabilizers)
+    >>> priorities = get_cell_priority(3, 3, winning_lines)
+    >>> unique_moves.sort(key=lambda pos: priorities[pos[0]][pos[1]], reverse=True)
+    >>> midgame_board = [['x', 'x', ''],['0', '0', ''],['', '', '']]
+    >>> cache_table = {} 
+    >>> negamax(midgame_board, win_score, 'x', winning_lines,\
+    priorities, valid_symmetries, cache_table)
+    18
     """
 
-    if check_winner(board, winninng_lines, move):
+    if check_win(board, winninng_lines, move):
         return -(win_score - depth)
 
-    legal_moves = get_move_orbits(board, is_invariant(board))
+    canon = cannonizer(board, valid_symmetries, current_player)
+
+    s_alpha = alpha
+
+    if canon in cache_table:
+        cache_grade, flag = cache_table[canon]
+
+        if cache_grade > 0:
+            cache_grade -= depth
+        elif cache_grade < 0:
+            cache_grade += depth
+
+        if flag == 'UPPERBOUND':
+            beta = min(beta, cache_grade)
+        if flag == 'LOWERBOUND':
+            alpha = max(alpha, cache_grade)
+        if flag == 'EXACT':
+            return cache_grade
+
+        if alpha >= beta:
+            return cache_grade
+
+    stabilizer_list = is_invariant(board, valid_symmetries)
+    legal_moves = get_move_orbits(board, stabilizer_list)
 
     if not legal_moves:
         return 0
@@ -351,33 +440,85 @@ def negamax(board:list[list],
     legal_moves.sort(key=lambda pos: cell_priority[pos[0]][pos[1]], reverse=True)
 
     best_grade = float('-inf')
-    depth += 1
 
     next_player = 'x' if current_player == '0' else '0'
 
     for next_move in legal_moves:
-        if alpha >= beta:
-            break
-
         row, col = next_move
 
         board[row][col] = current_player
 
         grade = -negamax(board,
+                    win_score,
                     next_player,
                     winninng_lines,
                     cell_priority,
+                    valid_symmetries,
+                    cache_table,
                     next_move,
                     -beta,
                     -alpha,
-                    depth)
+                    depth+1)
 
         board[row][col] = ''
 
         alpha = max(alpha, grade)
         best_grade = max(best_grade, grade)
 
+        if alpha >= beta:
+            break
+
+    copy_grade = best_grade
+
+    if copy_grade > 0:
+        copy_grade += depth
+    elif copy_grade < 0:
+        copy_grade -= depth
+
+
+    if s_alpha >= best_grade:
+        cache_table[canon] = (copy_grade, 'UPPERBOUND')
+    elif best_grade >= beta:
+        cache_table[canon] = (copy_grade, 'LOWERBOUND')
+    else:
+        cache_table[canon] = (copy_grade, 'EXACT')
+
     return best_grade
+
+
+def initializator_negamax(board:list[list],
+            k:int,
+            current_player:str,
+            torus:bool=False
+            ) -> int:
+    """
+    Handler of exectution of negamax
+
+    :param board: list[list], A 2D list representing game board
+    :param k: int, A number of siqns needed to win
+    :param torus: bool, A mode of board, false by default
+    :param current_player: str, A sign of player 'x' or '0'
+
+    :return: int, A result of negamax
+
+    """
+    m, n = len(board), len(board[0])
+
+    win_score = n * m + 10
+    valid_symmetries = permutation(create_numbered_board(board))
+    winning_lines = get_winning_lines(board, k, torus)
+    cell_priority = get_cell_priority(m, n, winning_lines)
+
+    cache_table = {}
+
+    return negamax(board,
+            win_score,
+            current_player,
+            winning_lines,
+            cell_priority,
+            valid_symmetries,
+            cache_table
+            )
 
 
 if __name__ == '__main__':
