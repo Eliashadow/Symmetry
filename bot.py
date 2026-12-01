@@ -155,7 +155,7 @@ def permutation(board: list[list]) -> list[tuple[list, str]] | None:
         # Checking for non-squared boards
         if (len(perm) == m and len(perm[0]) == n):
             # Checking for duplicates
-            if all(perm[0] != item[0] for item in correct_permutations):
+            if all(perm != item[0] for item in correct_permutations):
                 correct_permutations.append((perm, name))
 
     return correct_permutations
