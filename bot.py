@@ -2,11 +2,12 @@
 Bot logic module
 '''
 
-DIRECTIONS = [(0, 1), (1, 0), (1, 1), (1, -1)]
-X = 'x'
-O = '0'
-EMPTY = ''
-
+from config import (
+    DIRECTIONS,
+    X,
+    O,
+    EMPTY,
+)
 
 def transpose(board: list[list]) -> list[list]:
     """
@@ -372,8 +373,7 @@ def negamax(board:list[list],
     :param current_player: str, A sign of player 'x' or '0'
     :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
     :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
-    :param valid_symmetries: list[list], A list of tuples with transformed board
-    and names of symmetries
+    :param valid_symmetries: list[list], A list of lists with transformed board
     :param cache_table: dict[str, tuple[int, str]], A dict with canon positon as key
     and tuple of limit and grade as value
     :param move: tuple[int, int], A move on board represented with tuple,
@@ -408,8 +408,6 @@ def negamax(board:list[list],
 
     canon = cannonizer(board, valid_symmetries, current_player)
 
-    s_alpha = alpha
-
     if canon in cache_table:
         cache_grade, flag = cache_table[canon]
 
@@ -428,6 +426,8 @@ def negamax(board:list[list],
         if alpha >= beta:
             return cache_grade
 
+    s_alpha = alpha
+
     stabilizer_list = is_invariant(board, valid_symmetries)
     legal_moves = get_move_orbits(board, stabilizer_list)
 
@@ -445,7 +445,7 @@ def negamax(board:list[list],
 
         board[row][col] = current_player
 
-        grade = -negamax(board,
+        grade  = -negamax(board,
                     win_score,
                     next_player,
                     winninng_lines,
@@ -564,8 +564,8 @@ def winning_lines_torus(m:int, n:int, k:int) -> list[list[tuple[int, int]]]:
         k: length of winning line.
 
     Returns:
-        List of lines without duplicates. Each line is sorted list впорядкований
-        список with k tuple(r, c).
+        List of lines without duplicates. Each line is sorted list
+        with k tuples (r, c).
         Example for 3x3, k=3: [(0, 1), (1, 2), (2, 0)] - diagonal,
         which crosses bounds.
     '''
@@ -602,18 +602,22 @@ def get_winning_lines(m:int, n:int, k:int, torus:bool) -> list[tuple]:
     return winning_lines_basic(m, n, k)
 
 
-def initializator_negamax(board:list[list],
-            k:int,
-            current_player:str,
-            torus:bool=False
-            ) -> int:
+def get_bot_move(board:list[list],
+            bot_symbol:str,
+            cache_table:dict[str, tuple[int, str]],
+            valid_symmetries:list[list],
+            winning_lines:list[list[tuple]]
+            ) -> tuple[int, int]:
     """
     Handler of exectution of negamax
 
     :param board: list[list], A 2D list representing game board
-    :param k: int, A number of siqns needed to win
-    :param torus: bool, A mode of board, false by default
-    :param current_player: str, A sign of player 'x' or '0'
+    :param bot_symbol: str, A sign of bot 'x' or '0'
+    :param cache_table: dict[str, tuple[int, str]], A dict with a key as string
+    of smallest lexographical position and tuple as value
+    with grade of the position and type of the grading 
+    :param valid_symmetries: list[list], A list of lists with transformed board
+    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
 
     :return: int, A result of negamax
 
@@ -621,20 +625,48 @@ def initializator_negamax(board:list[list],
     m, n = len(board), len(board[0])
 
     win_score = n * m + 10
-    valid_symmetries = permutation(create_numbered_board(board))
-    winning_lines = get_winning_lines(m, n, k, torus)
+
+    stabilizer_list = is_invariant(board, valid_symmetries)
+    legal_moves = get_move_orbits(board, stabilizer_list)
+
+    if not legal_moves:
+        return None
+
     cell_priority = get_cell_priority(m, n, winning_lines)
+    legal_moves.sort(key=lambda pos: cell_priority[pos[0]][pos[1]], reverse=True)
 
-    cache_table = {}
+    best_grade = float('-inf')
+    alpha = float('-inf')
+    beta = float('inf')
+    best_move = None
 
-    return negamax(board,
-            win_score,
-            current_player,
-            winning_lines,
-            cell_priority,
-            valid_symmetries,
-            cache_table
-            )
+    player_symbol = X if bot_symbol == O else O
+    for move in legal_moves:
+        r, c = move
+        board[r][c] = bot_symbol
+
+        grade = -negamax(board,
+                win_score,
+                player_symbol,
+                winning_lines,
+                cell_priority,
+                valid_symmetries,
+                cache_table,
+                move=move,
+                alpha=-beta,
+                beta=-alpha,
+                depth=1,
+                )
+
+        board[r][c] = EMPTY
+
+        if best_grade < grade:
+            best_grade = grade
+            best_move = move
+
+        alpha = max(alpha, grade)
+
+    return best_move
 
 
 if __name__ == '__main__':

@@ -1,33 +1,65 @@
 # $m \times n \times k$ Game Engine & Symmetry-Pruned Negamax Solver
 
-A modular Python engine for generalized $m \times n \times k$ grid games (Tic-Tac-Toe, Gomoku, and wrap-around Torus variants). It combines dihedral symmetry orbit reduction, canonical transposition table caching, heuristic move ordering, and alpha-beta Negamax search.
+A modular Python CLI game and AI engine for generalized $m \times n \times k$ grid games (Tic-Tac-Toe, Gomoku, and wrap-around Torus variants). It combines dihedral symmetry orbit reduction, canonical transposition table caching, heuristic move ordering, and alpha-beta Negamax search.
 
 ## Project Structure
 
 ```text
 .
-├── main.py         # Entry point orchestrating validation, game-state checks, and AI evaluation
-├── interface.py    # User input validation and terminal board-state detection
+├── main.py         # CLI game loop orchestrating human vs. bot turns
+├── config.py       # Shared constants (board markers and scan direction vectors)
+├── interface.py    # CLI argument parsing, input validation, console I/O, and game-state checks
 ├── bot.py          # Symmetry transforms, orbit pruning, winning-line generators, and Negamax solver
+├── tests.py        # Exhaustive and randomized stress tests
 └── README.md       # Project documentation
 ```
 
 ## Overview
 
-1. **Input Validation & Game State (`interface.py`):** Normalize board dimensions ($m \times n$), win length $k$, and topology (`'board'` or `'torus'`), and verify whether a position is `'ongoing'`, `'x_wins'`, `'o_wins'`, `'draw'`, or `'invalid'`.
-2. **Board Transformations & Symmetries (`bot.py`):** Apply dihedral transformations (`'0'`, `'90'`, `'180'`, `'270'`, `'v'`, `'h'`, `'d1'`, `'d2'`), detect stabilizer symmetries, and group empty cells into equivalence orbits.
-3. **Canonical Transposition Table (`bot.py`):** Map symmetric orientations to a single canonical string key (`cannonizer`) to reuse alpha-beta search bounds.
-4. **Heuristic Move Ordering & Search (`bot.py`):** Prioritize cells by winning-line coverage and center proximity, then evaluate game trees via `negamax`.
+1. **CLI Configuration & Game Loop (`main.py`, `interface.py`):** Parse command-line flags for grid dimensions ($m \times n$), win length $k$, player symbol (`'x'` or `'0'`), and board topology (`'default'` or `'torus'`).
+2. **Board State Detection (`interface.py`):** Verify board legality and detect `'ongoing'`, `'x_wins'`, `'o_wins'`, `'draw'`, or `'invalid'` states.
+3. **Board Transformations & Symmetries (`bot.py`):** Apply dihedral transformations (`'0'`, `'90'`, `'180'`, `'270'`, `'v'`, `'h'`, `'d1'`, `'d2'`), detect stabilizer symmetries, and group empty cells into equivalence orbits.
+4. **Canonical Transposition Table (`bot.py`):** Map symmetric orientations to a single canonical string key (`cannonizer`) to reuse alpha-beta bounds across branches.
+5. **Heuristic Move Ordering & Search (`bot.py`):** Prioritize cells by winning-line coverage and center proximity, then select optimal moves via `get_bot_move` and `negamax`.
+
+## CLI Usage
+
+Start an interactive game against the bot from the terminal:
+
+```bash
+python main.py -m 3 -n 3 -k 3 -p x -b default
+```
+
+### Command-Line Options
+
+| Flag | Long Flag | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-m` | `--rows` | `3` | Number of rows on the board |
+| `-n` | `--columns` | `3` | Number of columns on the board |
+| `-k` | `--line` | `3` | Number of consecutive markers required to win |
+| `-p` | `--player` | `x` | Human player's marker (`x` or `0`; `x` always moves first) |
+| `-b` | `--board` | `default` | Board topology (`default` for flat grid, `torus` for wrap-around edges) |
 
 ## API Reference
+
+### `config.py`
+
+* `DIRECTIONS = [(0, 1), (1, 0), (1, 1), (1, -1)]` — Direction vectors for horizontal, vertical, main-diagonal, and anti-diagonal line scans.
+* `X = 'x'`, `O = '0'`, `EMPTY = ''` — Cell marker constants.
 
 ### `interface.py`
 
 | Function | Signature | Description |
 | :--- | :--- | :--- |
-| `input_validation` | `(m: int \| str, n: int \| str, k: int \| str, board_type: str) -> tuple[bool, str \| tuple[int, int, int, str]]` | Validates and normalizes grid dimensions, win length `k`, and board topology (`'board'` or `'torus'`). |
+| `clear_screen` | `() -> None` | Clears the terminal screen cross-platform (`cls` on Windows, `clear` on POSIX). |
+| `input_validation` | `(m: int \| str, n: int \| str, k: int \| str, player: str, board_type: str) -> tuple[bool, str \| tuple[int, int, int, str]]` | Validates and normalizes grid dimensions, win length `k`, player marker, and board topology. |
+| `get_input` | `() -> tuple[bool, tuple[int, int, int, str, str] \| str]` | Parses CLI flags via `argparse` and validates them with `input_validation`. |
+| `get_move` | `(board: list[list[str]]) -> tuple[bool, tuple[int, int]]` | Prompts the user for `(row, column)` coordinates and verifies the cell is in bounds and empty. |
+| `create_board` | `(m: int, n: int) -> list[list[str]]` | Initializes an $m \times n$ 2D list filled with `EMPTY` strings. |
+| `settings` | `() -> tuple[bool, str \| tuple[int, int, int, bool, list[list[str]], str]]` | Parses CLI settings and returns `(m, n, k, torus, board, player_symbol)` for the game loop. |
 | `has_line` | `(board: list[list[str]], lines: list[list[tuple[int, int]]], symbol: str) -> bool` | Checks whether `symbol` completely fills at least one line in `lines`. |
 | `check_game` | `(board: list[list[str]], lines: list[list[tuple[int, int]]]) -> str` | Evaluates board legality and returns `'invalid'`, `'x_wins'`, `'o_wins'`, `'draw'`, or `'ongoing'`. |
+| `print_board` | `(board: list[list[str]]) -> None` | Prints the current board state row by row to standard output. |
 
 ### `bot.py`
 
@@ -52,19 +84,15 @@ A modular Python engine for generalized $m \times n \times k$ grid games (Tic-Ta
 | `get_winning_lines` | `(m: int, n: int, k: int, torus: bool) -> list[list[tuple[int, int]]]` | Dispatches winning-line generation for standard or torus boards. |
 | `get_cell_priority` | `(m: int, n: int, winning_lines: list[list[tuple[int, int]]]) -> list[list[tuple[int, float]]]` | Scores each cell with `(winning_line_count, -distance_to_center)` for move ordering. |
 | `check_win` | `(board: list[list], winning_lines: list[list[tuple[int, int]]], move: tuple[int, int] \| None = None) -> bool` | Fast incremental win check inspecting only lines passing through `move`. |
-| `negamax` | `(board, win_score, current_player, winning_lines, cell_priority, valid_symmetries, cache_table, move=None, alpha=-inf, beta=inf, depth=0) -> int` | Recursively evaluates the game tree using alpha-beta pruning, orbit reduction, and transposition table bounds. |
-| `initializator_negamax` | `(board: list[list], k: int, current_player: str, torus: bool = False) -> int` | Initializes symmetries, winning lines, priorities, and cache, then runs `negamax`. |
+| `negamax` | `(board, win_score, current_player, winninng_lines, cell_priority, valid_symmetries, cache_table, move=None, alpha=-inf, beta=inf, depth=0) -> int` | Recursively evaluates the game tree using alpha-beta pruning, orbit reduction, and transposition table bounds. |
+| `get_bot_move` | `(board, bot_symbol, cache_table, valid_symmetries, winning_lines) -> tuple[int, int] \| None` | Evaluates candidate orbit moves with `negamax` and returns the optimal `(row, col)` move. |
 
-## Running the Project & Tests
+## Running Tests
 
-Run the main entry point:
-
-```bash
-python main.py
-```
-
-Run the `doctest` suites for each module:
+Run the unit and stress test suites:
 
 ```bash
+python tests.py
 python bot.py
+python interface.py
 ```

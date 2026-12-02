@@ -2,45 +2,64 @@
 Main module
 '''
 
-from bot import (
-    get_winning_lines,
-    initializator_negamax,
-)
-from interface import (
-    input_validation,
-    check_game,
+from config import (
+    X,
+    O,
 )
 
-DIRECTIONS = [(0, 1), (1, 0), (1, 1), (1, -1)]
-X = 'x'
-O = '0'
-EMPTY = ''
+from bot import (
+    get_winning_lines,
+    get_bot_move,
+    permutation,
+    create_numbered_board,
+)
+from interface import (
+    clear_screen,
+    settings,
+    check_game,
+    get_move,
+    print_board
+)
 
 def main() -> None:
     """
-    Demonstrative script
+    Main loop
     """
-    ok, config = input_validation(3, 3, 3, 'torus')
-    if not ok:
-        print(f'Configuration error {config}')
+    success, result = settings()
+    if not success:
+        print(result)
         return
 
-    m, n, k, board_type = config
-    torus = board_type == 'torus'
-    lines = get_winning_lines(m, n, k, torus)
+    m, n, k, torus, board, player_symbol = result
 
-    board = [
-        ['x', '0', ''],
-        ['', 'x', ''],
-        ['', '', ''],
-    ]
+    winning_lines = get_winning_lines(m, n, k, torus)
+    valid_symmetries = permutation(create_numbered_board(board))
 
-    state = check_game(board, lines)
-    if  state == 'ongoing':
-        score = initializator_negamax(board, k, current_player=O, torus=torus)
-        print(f"Position score for '0': {score}")
-    else:
-        print(f'Game state {state}')
+    bot_symbol = O if player_symbol == X else X
+    turn = X
+    cache_table = {}
+
+    while check_game(board, winning_lines) == 'ongoing':
+        clear_screen()
+        print_board(board)
+
+        if turn == player_symbol:
+            result = False
+            while not result:
+                result, coor = get_move(board)
+
+            r, c = coor
+            board[r][c] = player_symbol
+        else:
+            r_bot, c_bot = get_bot_move(board, bot_symbol, cache_table,
+                                    valid_symmetries, winning_lines)
+            board[r_bot][c_bot] = bot_symbol
+
+        turn = O if turn == X else X
+
+    clear_screen()
+    print_board(board)
+    print(check_game(board, winning_lines))
 
 if __name__ == '__main__':
     main()
