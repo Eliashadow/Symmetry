@@ -4,7 +4,8 @@ graphic interface. TEST
 import tkinter as tk
 from tkinter import messagebox
 from bot import (get_winning_lines, permutation, get_bot_move, create_numbered_board)
-from interface import (check_game, create_board, input_validation)
+from rules import check_game
+from interface import (create_board, input_validation)
 from config import (X, O, EMPTY)
 
 #пока робе але трохи криво, розкидала собі тудушок ше будуть правки
