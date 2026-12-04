@@ -211,10 +211,8 @@ def is_invariant(board: list[list],
         if is_same:
             result.append((num_board, name))
 
-    if len(result) in (1, 2, 4, 8):
-        return result
 
-    return None
+    return result
 
 
 def get_move_orbits(board:list[list],

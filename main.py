@@ -24,6 +24,8 @@ from rules import (
     check_game
 )
 
+import analytics
+
 def main() -> None:
     """
     Main loop
@@ -42,6 +44,8 @@ def main() -> None:
     turn = X
     cache_table = {}
 
+    analytics.cli_analytics()
+    
     while check_game(board, winning_lines) == 'ongoing':
         clear_screen()
         print_board(board)

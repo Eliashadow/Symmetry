@@ -142,4 +142,25 @@ def polya(group: list[list[int]], a: int, b: int) -> int:
         out+=count_fixed(k,a,b)*v
     return out//len(group)
 
+
+def polya_legal_sum(group: list[list[int]]) -> int:
+    '''
+    Counts all non-equivalent boards with legal numbers of crosses (a) and noughts (b),
+    where X moves first: a == b or a == b + 1, and a + b <= total cells.
+
+    :param group: list[list[int]], A list of permutations (the symmetry group)
+
+    :return: int, A number of legal sums by polya
+    '''
+    n_cells = len(group[0])
+    total = 0
+
+    for b in range(n_cells // 2 + 1):
+        total += polya(group, b, b)
+        if 2 * b + 1 <= n_cells:
+            total += polya(group, b + 1, b)
+
+    return total
+
+
 #she test zrobyty i vso

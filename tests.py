@@ -1,113 +1,231 @@
 """
-Stress tests
+Unit and stress tests for all project modules.
 """
 
-import itertools #комбінації клітинок для перебору
+from contextlib import redirect_stdout
+import io
+import itertools
+import os
 import random
+import sys
+from unittest.mock import patch
 
-from interface import (
-    input_validation,
-)
+import bfs
+import bot
+from config import DIRECTIONS, EMPTY, O, X
+import counting
+import interface
+import main
+import rules
 
-from bot import (
-    winning_lines_basic,
-    winning_lines_torus,
-    verify_bot
-)
 
-from config import (
-    X,
-    O,
-    EMPTY
-)
+def test_config():
+    """
+    Test constants in config.py
+    """
+    assert DIRECTIONS == [(0, 1), (1, 0), (1, 1), (1, -1)]
+    assert X == 'x'
+    assert O == '0'
+    assert EMPTY == ''
+    assert len({X, O, EMPTY}) == 3
 
-from rules import (
-    check_game
-)
 
 def test_validation():
     """
-    Test input validation
+    Test input_validation in interface.py
     """
-    assert input_validation(' 3 ', '4', 3, 'х', ' Torus ') == (True, (3, 4, 3, X,'torus'))
-    assert input_validation(5, 5, 4, O, 'звичайна') == (True, (5, 5, 4, O, 'board'))
-    bad = [(2, 3, 2, 'x', 'torus'), (3, 3, 4, 'x', 'torus'),
-           (3, 5, 4, 'x', 'torus'), (0, 3, 3, 'x', 'board'), (-1, 3, 3, 'x', 'board'),
-            ('abc', 3, 3, 'x', 'board'), (3.5, 3, 3, 'x', 'board'),
-           (True, 3, 3, 'x', 'board'), ('', 3, 3, 'x', 'board'), (3, 3, 3, 'x', 'chess'),
-           (3, 3, 3, 'x', None), (3, 3, 3, 'fdfdf', 'board')]
+    assert interface.input_validation(' 3 ', '4', 3, 'х', ' Torus ') == (True, (3, 4, 3, X, 'torus'))
+    assert interface.input_validation(5, 5, 4, O, 'звичайна') == (True, (5, 5, 4, O, 'board'))
+    assert interface.input_validation(3, 3, 3, 'о', 'тор') == (True, (3, 3, 3, O, 'torus'))
+    assert interface.input_validation(3, 3, 3, 'o', 'default') == (True, (3, 3, 3, O, 'board'))
+
+    bad = [
+        (2, 3, 2, 'x', 'torus'),
+        (3, 3, 4, 'x', 'torus'),
+        (3, 5, 4, 'x', 'torus'),
+        (0, 3, 3, 'x', 'board'),
+        (-1, 3, 3, 'x', 'board'),
+        ('abc', 3, 3, 'x', 'board'),
+        (3.5, 3, 3, 'x', 'board'),
+        (True, 3, 3, 'x', 'board'),
+        ('', 3, 3, 'x', 'board'),
+        (3, 3, 3, 'x', 'chess'),
+        (3, 3, 3, 'x', None),
+        (3, 3, 3, 'fdfdf', 'board'),
+    ]
     for args in bad:
-        assert input_validation(*args)[0] is False, args
+        assert interface.input_validation(*args)[0] is False, args
+
+
+def test_interface_io():
+    """
+    Test board creation, CLI parsing, move input, and screen helpers in interface.py
+    """
+    board = interface.create_board(2, 3)
+    assert board == [[EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY]]
+    board[0][0] = X
+    assert board[1][0] == EMPTY
+
+    with patch.object(sys, 'argv', ['main.py', '-m', '4', '-n', '5', '-k', '3', '-p', '0', '-b', 'torus']):
+        assert interface.get_input() == (True, (4, 5, 3, O, 'torus'))
+        ok, res = interface.settings()
+        assert ok is True
+        m, n, k, torus, new_board, player = res
+        assert (m, n, k, torus, player) == (4, 5, 3, True, O)
+        assert len(new_board) == 4 and len(new_board[0]) == 5
+
+    with patch.object(sys, 'argv', ['main.py', '-m', '2', '-b', 'torus']):
+        assert interface.get_input()[0] is False
+        assert interface.settings()[0] is False
+
+    test_board = [[X, EMPTY], [EMPTY, EMPTY]]
+    with patch('builtins.input', side_effect=['1', '0']):
+        assert interface.get_move(test_board) == (True, (1, 0))
+    with patch('builtins.input', side_effect=['0', '0']):
+        assert interface.get_move(test_board) == (False, (0, 0))
+    with patch('builtins.input', side_effect=['2', '0']):
+        assert interface.get_move(test_board) == (False, (0, 0))
+    with patch('builtins.input', side_effect=['-1', '0']):
+        assert interface.get_move(test_board) == (False, (0, 0))
+    with patch('builtins.input', side_effect=['abc', '0']):
+        assert interface.get_move(test_board) == (False, (0, 0))
+
+    with patch('os.system') as mock_sys:
+        interface.clear_screen()
+        expected_cmd = 'cls' if os.name == 'nt' else 'clear'
+        mock_sys.assert_called_once_with(expected_cmd)
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        interface.print_board([[X, O], [EMPTY, X]])
+    assert buf.getvalue().splitlines() == [str([X, O]), str([EMPTY, X])]
 
 
 def test_lines():
     """
-    Test input validation
+    Test winning line generators in bot.py
     """
-    #звичайна дошка: кількість ліній за формулою
     for m, n, k in itertools.product(range(2, 7), range(2, 7), range(2, 7)):
         if k <= max(m, n):
             h, w = max(0, m - k + 1), max(0, n - k + 1)
-            lines = winning_lines_basic(m, n, k)
+            lines = bot.winning_lines_basic(m, n, k)
             assert len(lines) == m * w + n * h + 2 * h * w, (m, n, k)
-    #тор: відомі значення і без дублікатів
-    for (m, n, k), count in {(3, 3, 3): 12, (4, 4, 3): 64,
-                             (4, 4, 4): 16, (3, 4, 3): 40}.items():
-        lines = winning_lines_torus(m, n, k)
+            assert bot.get_winning_lines(m, n, k, False) == lines
+
+    for (m, n, k), count in {(3, 3, 3): 12, (4, 4, 3): 64, (4, 4, 4): 16, (3, 4, 3): 40}.items():
+        lines = bot.winning_lines_torus(m, n, k)
         assert len(lines) == count, (m, n, k)
         assert len({frozenset(line) for line in lines}) == count
         assert all(len(set(line)) == k for line in lines)
-    assert [(0, 1), (1, 2), (2, 0)] in winning_lines_torus(3, 3, 3)
+        assert bot.get_winning_lines(m, n, k, True) == lines
+
+    assert [(0, 1), (1, 2), (2, 0)] in bot.winning_lines_torus(3, 3, 3)
 
 
 def test_check_game_3x3():
     """
-    Test input validation
+    Test has_line and check_game in rules.py across all 3^9 boards
     """
-    lines = winning_lines_basic(3, 3, 3)
+    lines = bot.winning_lines_basic(3, 3, 3)
+    assert rules.has_line([[X, X, X], [EMPTY, O, EMPTY], [O, EMPTY, EMPTY]], lines, X) is True
+    assert rules.has_line([[X, X, EMPTY], [EMPTY, O, EMPTY], [O, EMPTY, EMPTY]], lines, X) is False
+
     counts = {}
     for cells in itertools.product([X, O, EMPTY], repeat=9):
         board = [list(cells[i:i + 3]) for i in (0, 3, 6)]
-        state = check_game(board, lines)
+        state = rules.check_game(board, lines)
         counts[state] = counts.get(state, 0) + 1
-    assert counts == {'invalid': 14205, 'ongoing': 4520, 'x_wins': 626,
-                      'o_wins': 316, 'draw': 16}, counts
-    #одна й та сама позиція: на торі виграш, на звичайній дошці гра продовжується
+    assert counts == {
+        'invalid': 14205,
+        'ongoing': 4520,
+        'x_wins': 626,
+        'o_wins': 316,
+        'draw': 16,
+    }, counts
+
     board = [[O, X, EMPTY], [EMPTY, O, X], [X, EMPTY, EMPTY]]
-    assert check_game(board, winning_lines_torus(3, 3, 3)) == 'x_wins'
-    assert check_game(board, lines) == 'ongoing'
+    assert rules.check_game(board, bot.winning_lines_torus(3, 3, 3)) == 'x_wins'
+    assert rules.check_game(board, lines) == 'ongoing'
+
+    both_win = [[X, X, X], [O, O, O], [EMPTY, EMPTY, EMPTY]]
+    assert rules.check_game(both_win, lines) == 'invalid'
 
 
 def test_random_games():
     """
-    Test input validation
+    Stress test check_game on random legal playouts
     """
     for (m, n, k), torus in itertools.product([(3, 3, 3), (4, 4, 3), (5, 5, 4)], [False, True]):
-        lines = (winning_lines_torus if torus else winning_lines_basic)(m, n, k)
+        lines = (bot.winning_lines_torus if torus else bot.winning_lines_basic)(m, n, k)
         for _ in range(200):
             board = [[EMPTY] * n for _ in range(m)]
             cells = [(r, c) for r in range(m) for c in range(n)]
             random.shuffle(cells)
             for i, (r, c) in enumerate(cells):
                 board[r][c] = X if i % 2 == 0 else O
-                state = check_game(board, lines)
+                state = rules.check_game(board, lines)
                 assert state != 'invalid', board
                 if state != 'ongoing':
                     break
             assert state in ('x_wins', 'o_wins', 'draw'), board
 
 
+def test_bot_transformations():
+    """
+    Test board symmetries, orbits, priorities, canonicalization, and win checks in bot.py
+    """
+    assert bot.transpose(None) is None
+    assert bot.transpose([]) is None
+    assert bot.flip(None) is None
+    assert bot.permutation(None) is None
+    assert bot.is_invariant(None, []) is None
+
+    rect = [[X, O, EMPTY], [EMPTY, X, O]]
+    assert bot.transpose(bot.transpose(rect)) == rect
+    assert bot.flip(bot.flip(rect, h_axis=True), h_axis=True) == rect
+    assert bot.flip(bot.flip(rect, v_axis=True), v_axis=True) == rect
+    assert bot.flip(rect, True, True) == bot.flip(bot.flip(rect, True, False), False, True)
+
+    num_rect = bot.create_numbered_board(rect)
+    assert num_rect == [[0, 1, 2], [3, 4, 5]]
+    rect_syms = bot.permutation(num_rect)
+    assert len(rect_syms) == 4
+
+    empty_3x3 = interface.create_board(3, 3)
+    syms_3x3 = bot.permutation(bot.create_numbered_board(empty_3x3))
+    assert len(syms_3x3) == 8
+    stab_empty = bot.is_invariant(empty_3x3, syms_3x3)
+    assert len(stab_empty) == 8
+    assert bot.get_move_orbits(empty_3x3, stab_empty) == [(0, 0), (0, 1), (1, 1)]
+
+    b_tl = [[X, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY]]
+    b_br = [[EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, X]]
+    assert bot.cannonizer(b_tl, syms_3x3, O) == bot.cannonizer(b_br, syms_3x3, O)
+
+    lines_3x3 = bot.winning_lines_basic(3, 3, 3)
+    priorities = bot.get_cell_priority(3, 3, lines_3x3)
+    assert priorities[1][1] == (4, -0.0)
+    assert priorities[1][1] > priorities[0][0] > priorities[0][1]
+
+    assert bot.check_win(b_tl, lines_3x3, None) is False
+    assert bot.check_win(b_tl, lines_3x3, (0, 1)) is False
+    win_board = [[X, X, X], [O, O, EMPTY], [EMPTY, EMPTY, EMPTY]]
+    assert bot.check_win(win_board, lines_3x3, (0, 2)) is True
+
+
 def test_bot():
     """
-    Test bot
+    Test negamax, naive_negamax, get_bot_move, and verify_bot in bot.py
     """
     board_3x3 = [[EMPTY] * 3 for _ in range(3)]
-    verify_bot(board_3x3, k=3, player=X, torus=False)
-
-    verify_bot(board_3x3, k=3, player=X, torus=True)
+    bot.verify_bot(board_3x3, k=3, player=X, torus=False)
+    bot.verify_bot(board_3x3, k=3, player=X, torus=True)
 
     board_2x3 = [[EMPTY] * 3 for _ in range(2)]
-    verify_bot(board_2x3, k=3, player=X, torus=False)
+    bot.verify_bot(board_2x3, k=3, player=X, torus=False)
+
+    after_x_center = [[EMPTY, EMPTY, EMPTY], [EMPTY, X, EMPTY], [EMPTY, EMPTY, EMPTY]]
+    bot.verify_bot(after_x_center, k=3, player=O, torus=False)
 
     endgame_4x4 = [
         [X, O, X, EMPTY],
@@ -115,10 +233,186 @@ def test_bot():
         [O, EMPTY, X, EMPTY],
         [EMPTY, O, EMPTY, EMPTY],
     ]
-    verify_bot(endgame_4x4, k=3, player=X, torus=False)
+    bot.verify_bot(endgame_4x4, k=3, player=X, torus=False)
+
+    full_board = [[X, O, X], [X, O, O], [O, X, X]]
+    syms = bot.permutation(bot.create_numbered_board(full_board))
+    lines = bot.winning_lines_basic(3, 3, 3)
+    assert bot.get_bot_move(full_board, X, {}, syms, lines) is None
+
+
+def test_counting():
+    """
+    Test Burnside's lemma and Polya enumeration in counting.py
+    """
+    syms_3x3 = bfs.get_symmetries(3, 3, torus=False)
+    assert len(syms_3x3) == 8
+
+    assert counting.cycles(syms_3x3[0]) == [[i] for i in range(9)]
+    assert counting.cycle_lengths(syms_3x3[0]) == [1] * 9
+    assert all(sum(lengths) == 9 for lengths in counting.group_cycle_lengths(syms_3x3))
+
+    assert sorted(counting.cycle_lengths(syms_3x3[1])) == [1, 4, 4]
+    assert sum(counting.cycle_index(syms_3x3).values()) == len(syms_3x3)
+
+    total_3x3 = counting.burnside(syms_3x3, colors=3)
+    assert total_3x3 == 2862
+    assert counting.polya(syms_3x3, 0, 0) == 1
+    assert counting.polya(syms_3x3, 1, 0) == 3  # corner, edge, center
+    assert counting.polya(syms_3x3, 5, 5) == 0  # exceeds 9 cells
+
+    polya_sum = sum(
+        counting.polya(syms_3x3, a, b)
+        for a in range(10)
+        for b in range(10 - a)
+    )
+    assert polya_sum == total_3x3
+
+    syms_2x3 = bfs.get_symmetries(2, 3, torus=False)
+    all_2x3 = [''.join(cells) for cells in itertools.product(['x', '0', '.'], repeat=6)]
+    unique_orbits = {bfs.canonical(b, syms_2x3) for b in all_2x3}
+    assert counting.burnside(syms_2x3, colors=3) == len(unique_orbits)
+    for a in range(7):
+        for b in range(7 - a):
+            expected = sum(1 for s in unique_orbits if s.count('x') == a and s.count('0') == b)
+            assert counting.polya(syms_2x3, a, b) == expected, (a, b)
+
+
+def test_bfs():
+    """
+    Test BFS state exploration and symmetry reduction in bfs.py
+    """
+    assert bfs.get_symmetries(1, 1, torus=False) == [[0]]
+    assert bfs.get_symmetries(1, 1, torus=True) == [[0]]
+    assert len(bfs.get_symmetries(2, 3, torus=False)) == 4
+    assert len(bfs.get_symmetries(2, 3, torus=True)) == 12
+    assert len(bfs.get_symmetries(3, 3, torus=False)) == 8
+    assert len(bfs.get_symmetries(3, 3, torus=True)) == 72
+
+    syms_3x3 = bfs.get_symmetries(3, 3, torus=False)
+    corners = ['x........', '..x......', '......x..', '........x']
+    assert len({bfs.canonical(b, syms_3x3) for b in corners}) == 1
+
+    assert bfs.whose_move('x.0.') == ['xx0.', 'x.0x']
+    assert not bfs.whose_move('x0x0')
+
+    lines_3x3 = bfs.get_winning_lines(3, 3, 3, torus=False)
+    assert len(lines_3x3) == 8
+    assert len(bfs.get_winning_lines(3, 3, 3, torus=True)) == 12
+    assert bfs.define_win('xxx.0.0..', lines_3x3) is True
+    assert bfs.define_win('x.x.0.0..', lines_3x3) is False
+
+    assert bfs.bfs(3, 3, 3, torus=False, use_symmetry=False) == 5478
+    assert bfs.bfs(3, 3, 3, torus=False, use_symmetry=True) == 765
+    assert bfs.bfs(3, 3, 3, torus=False, use_symmetry=True, symmetries=syms_3x3) == 765
+
+    comp = bfs.compare_bfs(3, 3, 3, torus=False)
+    assert comp['without_symmetry']['positions'] == 5478
+    assert comp['with_symmetry']['positions'] == 765
+    assert comp['without_symmetry']['time'] >= 0
+    assert comp['with_symmetry']['time'] >= 0
+
+    assert bfs.convert('..x.0...0', 3, 3) == [['', '', 'x'], ['', '0', ''], ['', '', '0']]
+
+
+def test_main():
+    """
+    Test main game loop in main.py
+    """
+    buf = io.StringIO()
+    with patch.object(sys, 'argv', ['main.py', '-m', '0']), redirect_stdout(buf):
+        main.main()
+    assert 'm, n, k must be positive' in buf.getvalue()
+
+    move_inputs = ['bad_input', '0'] + [str(coord) for r in range(3) for c in range(3) for coord in (r, c)]
+    game_out = io.StringIO()
+    with (
+        patch.object(sys, 'argv', ['main.py', '-m', '3', '-n', '3', '-k', '3', '-p', 'x', '-b', 'default']),
+        patch('os.system'),
+        patch('builtins.input', side_effect=move_inputs),
+        redirect_stdout(game_out),
+    ):
+        main.main()
+
+    last_line = game_out.getvalue().strip().splitlines()[-1]
+    assert last_line in ('x_wins', 'o_wins', 'draw'), last_line
+
+
+def test_guitest2():
+    """
+    Test Tkinter GUI callbacks in guitest2.py without blocking on mainloop
+    """
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+    except ImportError:
+        return
+
+    with (
+        patch.object(tk.Tk, 'mainloop', lambda self: None),
+        patch.object(messagebox, 'showerror') as mock_err,
+        patch.object(messagebox, 'askquestion', return_value='no') as mock_ask,
+    ):
+        try:
+            import guitest2
+        except tk.TclError:
+            return
+
+        try:
+            guitest2.e_m.delete(0, tk.END)
+            guitest2.e_m.insert(0, '0')
+            guitest2.e_n.delete(0, tk.END)
+            guitest2.e_n.insert(0, '3')
+            guitest2.e_k.delete(0, tk.END)
+            guitest2.e_k.insert(0, '3')
+            guitest2.new_game()
+            assert mock_err.called
+
+            guitest2.e_m.delete(0, tk.END)
+            guitest2.e_m.insert(0, '3')
+            guitest2.x_o.set(X)
+            guitest2.t_b.set('board')
+            guitest2.new_game()
+
+            assert guitest2.state['player'] == X
+            assert guitest2.state['bot_symbol'] == O
+            assert len(guitest2.state['board']) == 3
+
+            guitest2.click_ttt(1, 1)
+            assert guitest2.state['board'][1][1] == X
+            assert guitest2.state['buts'][1][1].cget('text') == X
+            assert sum(row.count(O) for row in guitest2.state['board']) == 1
+
+            guitest2.click_ttt(1, 1)
+            assert sum(row.count(O) for row in guitest2.state['board']) == 1
+
+            assert guitest2.game_over() is False
+            guitest2.state['board'] = [[X, X, X], [O, O, EMPTY], [EMPTY, EMPTY, EMPTY]]
+            assert guitest2.game_over() is True
+            assert mock_ask.called
+
+            guitest2.x_o.set(O)
+            guitest2.new_game()
+            assert sum(row.count(X) for row in guitest2.state['board']) == 1
+        finally:
+            guitest2.root.destroy()
 
 
 if __name__ == '__main__':
-    for test in (test_validation, test_lines, test_check_game_3x3, test_random_games, test_bot):
+    all_tests = (
+        test_config,
+        test_validation,
+        test_interface_io,
+        test_lines,
+        test_check_game_3x3,
+        test_random_games,
+        test_bot_transformations,
+        test_bot,
+        test_counting,
+        test_bfs,
+        test_main,
+        test_guitest2,
+    )
+    for test in all_tests:
         test()
         print(test.__name__, 'ok')

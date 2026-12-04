@@ -7,7 +7,7 @@ import time
 
 from bot import (
     create_numbered_board,
-    permutation, 
+    permutation,
     )
 
 
@@ -65,6 +65,7 @@ def canonical(board: str, symmetries: list[list[int]]) -> str:
     for item in symmetries:
         opt.append(''.join(board[i] for i in item))
     return min(opt)
+
 
 def whose_move(board: str) -> list[str]:
     """
@@ -262,4 +263,4 @@ def convert(board: str, m: int, n: int) -> list[list[str]]:
 
 if __name__ == '__main__':
     import doctest
-    print(doctest.testmod(verbose=True))
+    print(doctest.testmod())
