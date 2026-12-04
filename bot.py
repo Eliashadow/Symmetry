@@ -2,6 +2,8 @@
 Bot logic module
 '''
 
+from copy import deepcopy
+
 from config import (
     DIRECTIONS,
     X,
@@ -306,8 +308,9 @@ def check_win(board: list[list],
     >>> check_win(board, winning_lines, move)
     True
     '''
-    if move is None:
+    if not move:
         return False
+
 
     sorted_wins = []
     for line in winning_lines:
@@ -315,6 +318,8 @@ def check_win(board: list[list],
             sorted_wins.append(line)
 
     row, col = move
+    if board[row][col] == EMPTY:
+        return False
 
     if any(
         all(board[row][col] == board[win_row][win_col] for win_row, win_col in line)
@@ -668,6 +673,117 @@ def get_bot_move(board:list[list],
 
     return best_move
 
+
+def naive_negamax(board:list[list],
+            win_score: int,
+            current_player:str,
+            winninng_lines:list[list[tuple]],
+            move:tuple=None,
+            depth:int = 0) -> int:
+    """
+    Just full dfs negamax without shortcuts
+
+    :param board: list[list], A 2D list representing game board
+    :param win_score, int, A max grade for turn
+    :param current_player: str, A sign of player 'x' or '0'
+    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param move: tuple[int, int], A move on board represented with tuple,
+    at the start of the game is None
+    :param depth: int, A counter to make wins with less number of turns priority
+    or make losing as long as possible
+
+    :return: int, A grade of ideal played game
+    """
+
+    if check_win(board, winninng_lines, move):
+        return -(win_score - depth)
+
+    legal_moves = [
+        (r, c)
+        for r in range(len(board))
+        for c in range(len(board[0]))
+        if board[r][c] == EMPTY
+    ]
+
+    if not legal_moves:
+        return 0
+
+    best_grade = float('-inf')
+
+    next_player = X if current_player == O else O
+
+    for next_move in legal_moves:
+        row, col = next_move
+
+        board[row][col] = current_player
+
+        grade = -naive_negamax(board,
+                    win_score,
+                    next_player,
+                    winninng_lines,
+                    next_move,
+                    depth+1)
+
+        board[row][col] = EMPTY
+
+        best_grade = max(best_grade, grade)
+
+    return best_grade
+
+
+def verify_bot(board:list[list],
+            k: int,
+            player:str,
+            torus:bool = False) -> None:
+
+    m, n = len(board), len(board[0])
+
+    win_score = m * n + 10
+    winning_lines = get_winning_lines(m, n, k, torus)
+    valid_symmetries = permutation(create_numbered_board(board))
+    cell_priority = get_cell_priority(m, n, winning_lines)
+    cache_table = {}
+
+    naive = naive_negamax(deepcopy(board),
+                  win_score,
+                  player,
+                  winning_lines)
+
+    algo = negamax(deepcopy(board),
+                   win_score,
+                   player,
+                   winning_lines,
+                   cell_priority,
+                   valid_symmetries,
+                   cache_table,
+    )
+
+    assert naive == algo, f"Score mismatch: {algo} != {naive}"
+
+    bot_move = get_bot_move(deepcopy(board),
+                            player,
+                            cache_table,
+                            valid_symmetries,
+                            winning_lines)
+
+    assert bot_move is not None, "Bot returned on not finished board"
+
+    r, c = bot_move
+
+    test_board = deepcopy(board)
+    test_board[r][c] = player
+
+    next_player = O if player == X else O
+
+    score = -naive_negamax(test_board,
+                           win_score,
+                           next_player,
+                           winning_lines,
+                           bot_move,
+                           1
+                           )
+
+    assert score == naive, f"Suboptimal move {bot_move}: {score} != {naive}"
 
 if __name__ == '__main__':
     import doctest

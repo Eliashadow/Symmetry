@@ -7,18 +7,22 @@ import random
 
 from interface import (
     input_validation,
-    check_game
 )
 
 from bot import (
     winning_lines_basic,
-    winning_lines_torus
+    winning_lines_torus,
+    verify_bot
 )
 
 from config import (
     X,
     O,
     EMPTY
+)
+
+from rules import (
+    check_game
 )
 
 def test_validation():
@@ -93,7 +97,28 @@ def test_random_games():
             assert state in ('x_wins', 'o_wins', 'draw'), board
 
 
+def test_bot():
+    """
+    Test bot
+    """
+    board_3x3 = [[EMPTY] * 3 for _ in range(3)]
+    verify_bot(board_3x3, k=3, player=X, torus=False)
+
+    verify_bot(board_3x3, k=3, player=X, torus=True)
+
+    board_2x3 = [[EMPTY] * 3 for _ in range(2)]
+    verify_bot(board_2x3, k=3, player=X, torus=False)
+
+    endgame_4x4 = [
+        [X, O, X, EMPTY],
+        [EMPTY, X, O, EMPTY],
+        [O, EMPTY, X, EMPTY],
+        [EMPTY, O, EMPTY, EMPTY],
+    ]
+    verify_bot(endgame_4x4, k=3, player=X, torus=False)
+
+
 if __name__ == '__main__':
-    for test in (test_validation, test_lines, test_check_game_3x3, test_random_games):
+    for test in (test_validation, test_lines, test_check_game_3x3, test_random_games, test_bot):
         test()
         print(test.__name__, 'ok')

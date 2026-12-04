@@ -1,6 +1,6 @@
 # $m \times n \times k$ Game Engine & Symmetry-Pruned Negamax Solver
 
-A modular Python CLI game and AI engine for generalized $m \times n \times k$ grid games (Tic-Tac-Toe, Gomoku, and wrap-around Torus variants). It combines dihedral symmetry orbit reduction, canonical transposition table caching, heuristic move ordering, and alpha-beta Negamax search.
+A modular Python CLI game and AI engine for generalized $m \times n \times k$ grid games Tic-Tac-Toe. It combines symmetry orbit reduction, canonical transposition table caching, heuristic move ordering, and alpha-beta Negamax search.
 
 ## Project Structure
 
@@ -8,26 +8,27 @@ A modular Python CLI game and AI engine for generalized $m \times n \times k$ gr
 .
 ├── main.py         # CLI game loop orchestrating human vs. bot turns
 ├── config.py       # Shared constants (board markers and scan direction vectors)
-├── interface.py    # CLI argument parsing, input validation, console I/O, and game-state checks
+├── interface.py    # CLI argument parsing, input validation, and console I/O
+├── rules.py        # Winning-line completion checks and terminal game-state detection
 ├── bot.py          # Symmetry transforms, orbit pruning, winning-line generators, and Negamax solver
-├── tests.py        # Exhaustive and randomized stress tests
+├── tests.py        # Exhaustive, randomized, and oracle-verified stress tests
 └── README.md       # Project documentation
 ```
 
 ## Overview
 
 1. **CLI Configuration & Game Loop (`main.py`, `interface.py`):** Parse command-line flags for grid dimensions ($m \times n$), win length $k$, player symbol (`'x'` or `'0'`), and board topology (`'default'` or `'torus'`).
-2. **Board State Detection (`interface.py`):** Verify board legality and detect `'ongoing'`, `'x_wins'`, `'o_wins'`, `'draw'`, or `'invalid'` states.
+2. **Board State Detection (`rules.py`):** Verify board legality and detect `'ongoing'`, `'x_wins'`, `'o_wins'`, `'draw'`, or `'invalid'` states.
 3. **Board Transformations & Symmetries (`bot.py`):** Apply dihedral transformations (`'0'`, `'90'`, `'180'`, `'270'`, `'v'`, `'h'`, `'d1'`, `'d2'`), detect stabilizer symmetries, and group empty cells into equivalence orbits.
 4. **Canonical Transposition Table (`bot.py`):** Map symmetric orientations to a single canonical string key (`cannonizer`) to reuse alpha-beta bounds across branches.
-5. **Heuristic Move Ordering & Search (`bot.py`):** Prioritize cells by winning-line coverage and center proximity, then select optimal moves via `get_bot_move` and `negamax`.
+5. **Move Ordering & Search (`bot.py`):** Prioritize cells by winning-line coverage and center proximity, then select optimal moves via `get_bot_move` and `negamax`.
 
 ## CLI Usage
 
 Start an interactive game against the bot from the terminal:
 
 ```bash
-python main.py -m 3 -n 3 -k 3 -p x -b default
+python main.py
 ```
 
 ### Command-Line Options
@@ -51,15 +52,20 @@ python main.py -m 3 -n 3 -k 3 -p x -b default
 
 | Function | Signature | Description |
 | :--- | :--- | :--- |
-| `clear_screen` | `() -> None` | Clears the terminal screen cross-platform (`cls` on Windows, `clear` on POSIX). |
-| `input_validation` | `(m: int \| str, n: int \| str, k: int \| str, player: str, board_type: str) -> tuple[bool, str \| tuple[int, int, int, str]]` | Validates and normalizes grid dimensions, win length `k`, player marker, and board topology. |
+| `clear_screen` | `() -> None` | Clears the terminal screen cross-platform|
+| `input_validation` | `(m: int \| str, n: int \| str, k: int \| str, player: str, board_type: str) -> tuple[bool, str \| tuple[int, int, int, str, str]]` | Validates and normalizes grid dimensions, win length `k`, player marker, and board topology. |
 | `get_input` | `() -> tuple[bool, tuple[int, int, int, str, str] \| str]` | Parses CLI flags via `argparse` and validates them with `input_validation`. |
 | `get_move` | `(board: list[list[str]]) -> tuple[bool, tuple[int, int]]` | Prompts the user for `(row, column)` coordinates and verifies the cell is in bounds and empty. |
 | `create_board` | `(m: int, n: int) -> list[list[str]]` | Initializes an $m \times n$ 2D list filled with `EMPTY` strings. |
 | `settings` | `() -> tuple[bool, str \| tuple[int, int, int, bool, list[list[str]], str]]` | Parses CLI settings and returns `(m, n, k, torus, board, player_symbol)` for the game loop. |
+| `print_board` | `(board: list[list[str]]) -> None` | Prints the current board state row by row to standard output. |
+
+### `rules.py`
+
+| Function | Signature | Description |
+| :--- | :--- | :--- |
 | `has_line` | `(board: list[list[str]], lines: list[list[tuple[int, int]]], symbol: str) -> bool` | Checks whether `symbol` completely fills at least one line in `lines`. |
 | `check_game` | `(board: list[list[str]], lines: list[list[tuple[int, int]]]) -> str` | Evaluates board legality and returns `'invalid'`, `'x_wins'`, `'o_wins'`, `'draw'`, or `'ongoing'`. |
-| `print_board` | `(board: list[list[str]]) -> None` | Prints the current board state row by row to standard output. |
 
 ### `bot.py`
 
@@ -86,13 +92,16 @@ python main.py -m 3 -n 3 -k 3 -p x -b default
 | `check_win` | `(board: list[list], winning_lines: list[list[tuple[int, int]]], move: tuple[int, int] \| None = None) -> bool` | Fast incremental win check inspecting only lines passing through `move`. |
 | `negamax` | `(board, win_score, current_player, winninng_lines, cell_priority, valid_symmetries, cache_table, move=None, alpha=-inf, beta=inf, depth=0) -> int` | Recursively evaluates the game tree using alpha-beta pruning, orbit reduction, and transposition table bounds. |
 | `get_bot_move` | `(board, bot_symbol, cache_table, valid_symmetries, winning_lines) -> tuple[int, int] \| None` | Evaluates candidate orbit moves with `negamax` and returns the optimal `(row, col)` move. |
+| `naive_negamax` | `(board, win_score, current_player, winninng_lines, move=None, depth=0) -> int` | Brute-force DFS Negamax solver without pruning or caching, used as a reference for testing. |
+| `verify_bot` | `(board: list[list], k: int, player: str, torus: bool = False) -> None` | Asserts that `negamax` and `get_bot_move` match `naive_negamax` in score and move optimality. |
 
 ## Running Tests
 
-Run the unit and stress test suites:
+Run the unit, doctest, and stress test suites:
 
 ```bash
 python tests.py
 python bot.py
 python interface.py
+python rules.py
 ```

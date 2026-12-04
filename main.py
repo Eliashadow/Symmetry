@@ -16,9 +16,12 @@ from bot import (
 from interface import (
     clear_screen,
     settings,
-    check_game,
     get_move,
     print_board
+)
+
+from rules import (
+    check_game
 )
 
 def main() -> None:
