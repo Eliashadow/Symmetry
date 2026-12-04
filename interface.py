@@ -76,7 +76,7 @@ def input_validation(m:int|str,
     if board_type == 'torus' and k > min(m, n):
         return False, 'for torus k must be lesser than smallest side of the board'
 
-    return True, (m, n, k, board_type)
+    return True, (m, n, k, player, board_type)
 
 
 def get_input() -> tuple[bool, tuple[int, int, int, str, str] | str]:
@@ -164,7 +164,7 @@ def settings() -> tuple[bool, str | tuple[int, int, int, bool, list, str]]:
     if not success:
         return (False, result)
 
-    m, n, k, board_type, player_symbol = result
+    m, n, k, player_symbol, board_type = result
     torus = board_type == 'torus'
     board = create_board(m, n)
 

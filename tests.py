@@ -25,12 +25,13 @@ def test_validation():
     """
     Test input validation
     """
-    assert input_validation(' 3 ', '4', 3, 'x', ' Torus ') == (True, (3, 4, 3, 'x','torus'))
+    assert input_validation(' 3 ', '4', 3, 'х', ' Torus ') == (True, (3, 4, 3, X,'torus'))
     assert input_validation(5, 5, 4, O, 'звичайна') == (True, (5, 5, 4, O, 'board'))
-    bad = [(2, 3, 2, 'x' 'torus'), (3, 3, 4, 'x', 'torus'), (3, 5, 4, 'x', 'torus'), (0, 3, 3, 'x', 'board'),
-           (-1, 3, 3, 'x', 'board'), ('abc', 3, 3, 'x', 'board'), (3.5, 3, 3, 'x', 'board'),
+    bad = [(2, 3, 2, 'x', 'torus'), (3, 3, 4, 'x', 'torus'),
+           (3, 5, 4, 'x', 'torus'), (0, 3, 3, 'x', 'board'), (-1, 3, 3, 'x', 'board'),
+            ('abc', 3, 3, 'x', 'board'), (3.5, 3, 3, 'x', 'board'),
            (True, 3, 3, 'x', 'board'), ('', 3, 3, 'x', 'board'), (3, 3, 3, 'x', 'chess'),
-           (3, 3, 3, 'x', None), ((3, 3, 3, 'х', 'board'))]
+           (3, 3, 3, 'x', None), (3, 3, 3, 'fdfdf', 'board')]
     for args in bad:
         assert input_validation(*args)[0] is False, args
 
