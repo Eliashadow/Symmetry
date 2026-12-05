@@ -10,9 +10,10 @@ from config import (
 from bot import (
     get_winning_lines,
     get_bot_move,
-    permutation,
-    create_numbered_board,
 )
+
+from symmetry_group import symmetry_group
+
 from interface import (
     clear_screen,
     settings,
@@ -38,14 +39,14 @@ def main() -> None:
     m, n, k, torus, board, player_symbol = result
 
     winning_lines = get_winning_lines(m, n, k, torus)
-    valid_symmetries = permutation(create_numbered_board(board))
+    valid_symmetries = symmetry_group(m, n, torus)
 
     bot_symbol = O if player_symbol == X else X
     turn = X
     cache_table = {}
 
     analytics.cli_analytics()
-    
+
     while check_game(board, winning_lines) == 'ongoing':
         clear_screen()
         print_board(board)

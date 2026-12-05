@@ -17,6 +17,32 @@ import counting
 import interface
 import main
 import rules
+from permutations import (
+    identity,
+    compose,
+    inverse,
+    power,
+    is_permutation,
+    apply_to_board,
+    to_flat,
+    to_table
+)
+
+from symmetry_group import (
+    rotation,
+    flip_left_right,
+    flip_up_down,
+    shift_right,
+    shift_down,
+    generators_board,
+    generators_torus,
+    symmetry_group
+)
+
+from canonical import (
+    canonical_form,
+    are_same
+)
 
 
 def test_config():
@@ -174,25 +200,8 @@ def test_bot_transformations():
     """
     Test board symmetries, orbits, priorities, canonicalization, and win checks in bot.py
     """
-    assert bot.transpose(None) is None
-    assert bot.transpose([]) is None
-    assert bot.flip(None) is None
-    assert bot.permutation(None) is None
-    assert bot.is_invariant(None, []) is None
-
-    rect = [[X, O, EMPTY], [EMPTY, X, O]]
-    assert bot.transpose(bot.transpose(rect)) == rect
-    assert bot.flip(bot.flip(rect, h_axis=True), h_axis=True) == rect
-    assert bot.flip(bot.flip(rect, v_axis=True), v_axis=True) == rect
-    assert bot.flip(rect, True, True) == bot.flip(bot.flip(rect, True, False), False, True)
-
-    num_rect = bot.create_numbered_board(rect)
-    assert num_rect == [[0, 1, 2], [3, 4, 5]]
-    rect_syms = bot.permutation(num_rect)
-    assert len(rect_syms) == 4
-
     empty_3x3 = interface.create_board(3, 3)
-    syms_3x3 = bot.permutation(bot.create_numbered_board(empty_3x3))
+    syms_3x3 = symmetry_group(3, 3, False)
     assert len(syms_3x3) == 8
     stab_empty = bot.is_invariant(empty_3x3, syms_3x3)
     assert len(stab_empty) == 8
@@ -236,7 +245,7 @@ def test_bot():
     bot.verify_bot(endgame_4x4, k=3, player=X, torus=False)
 
     full_board = [[X, O, X], [X, O, O], [O, X, X]]
-    syms = bot.permutation(bot.create_numbered_board(full_board))
+    syms = symmetry_group(3, 3, False)
     lines = bot.winning_lines_basic(3, 3, 3)
     assert bot.get_bot_move(full_board, X, {}, syms, lines) is None
 
@@ -245,7 +254,7 @@ def test_counting():
     """
     Test Burnside's lemma and Polya enumeration in counting.py
     """
-    syms_3x3 = bfs.get_symmetries(3, 3, torus=False)
+    syms_3x3 = symmetry_group(3, 3, torus=False)
     assert len(syms_3x3) == 8
 
     assert counting.cycles(syms_3x3[0]) == [[i] for i in range(9)]
@@ -268,7 +277,7 @@ def test_counting():
     )
     assert polya_sum == total_3x3
 
-    syms_2x3 = bfs.get_symmetries(2, 3, torus=False)
+    syms_2x3 = symmetry_group(2, 3, torus=False)
     all_2x3 = [''.join(cells) for cells in itertools.product(['x', '0', '.'], repeat=6)]
     unique_orbits = {bfs.canonical(b, syms_2x3) for b in all_2x3}
     assert counting.burnside(syms_2x3, colors=3) == len(unique_orbits)
@@ -282,14 +291,14 @@ def test_bfs():
     """
     Test BFS state exploration and symmetry reduction in bfs.py
     """
-    assert bfs.get_symmetries(1, 1, torus=False) == [[0]]
-    assert bfs.get_symmetries(1, 1, torus=True) == [[0]]
-    assert len(bfs.get_symmetries(2, 3, torus=False)) == 4
-    assert len(bfs.get_symmetries(2, 3, torus=True)) == 12
-    assert len(bfs.get_symmetries(3, 3, torus=False)) == 8
-    assert len(bfs.get_symmetries(3, 3, torus=True)) == 72
+    assert symmetry_group(1, 1, torus=False) == [[0]]
+    assert symmetry_group(1, 1, torus=True) == [[0]]
+    assert len(symmetry_group(2, 3, torus=False)) == 4
+    assert len(symmetry_group(2, 3, torus=True)) == 12
+    assert len(symmetry_group(3, 3, torus=False)) == 8
+    assert len(symmetry_group(3, 3, torus=True)) == 72
 
-    syms_3x3 = bfs.get_symmetries(3, 3, torus=False)
+    syms_3x3 = symmetry_group(3, 3, torus=False)
     corners = ['x........', '..x......', '......x..', '........x']
     assert len({bfs.canonical(b, syms_3x3) for b in corners}) == 1
 
@@ -397,6 +406,123 @@ def test_guitest2():
         finally:
             guitest2.root.destroy()
 
+def test_permutations():
+    """
+    Test basic functions for permutations
+    """
+    rot = rotation(3)
+    assert is_permutation(rot)
+    assert is_permutation([0, 0, 1]) is False
+    assert is_permutation([0, 3, 1]) is False
+
+    assert compose(rot, identity(9)) == rot
+    assert compose(identity(9), rot) == rot
+    assert compose(rot, inverse(rot)) == identity(9)
+    assert compose(inverse(rot), rot) == identity(9)
+
+    assert power(rot, 2) == [8, 7, 6, 5, 4, 3, 2, 1, 0]
+    assert power(rot, 4) == identity(9)
+
+    board = ['x', 'o', '', '', '', '', '', '', '']
+    assert apply_to_board(rot, board) == ['', '', 'x', '', '', 'o', '', '', '']
+    assert board == ['x', 'o', '', '', '', '', '', '', '']
+
+    table = [['x', '', 'o'], ['', 'x', '']]
+    assert to_table(to_flat(table), 3) == table
+
+
+def test_generators():
+    """
+    Test that generators are correct permutations
+    """
+    for m in range(1, 7):
+        for n in range(1, 7):
+            for gen in generators_board(m, n):
+                assert is_permutation(gen), (m, n)
+
+    for m in range(3, 7):
+        for n in range(3, 7):
+            for gen in generators_torus(m, n):
+                assert is_permutation(gen), (m, n)
+
+    assert power(rotation(4), 4) == identity(16)
+    assert power(flip_left_right(3, 4), 2) == identity(12)
+    assert power(flip_up_down(3, 4), 2) == identity(12)
+    assert power(shift_right(3, 4), 4) == identity(12)
+    assert power(shift_down(3, 4), 3) == identity(12)
+
+
+def test_group_order():
+    """
+    Test the number of symmetries
+    """
+    known = [(3, 3, False, 8), (4, 4, False, 8), (3, 4, False, 4),
+             (2, 5, False, 4), (1, 4, False, 2),
+             (3, 3, True, 72), (3, 4, True, 48), (4, 4, True, 128), (5, 5, True, 200)]
+    for m, n, torus, order in known:
+        assert len(symmetry_group(m, n, torus)) == order, (m, n, torus)
+
+    for m in range(3, 6):
+        for n in range(3, 6):
+            if m == n:
+                order = 8 * m * n
+            else:
+                order = 4 * m * n
+            assert len(symmetry_group(m, n, True)) == order, (m, n)
+
+
+def test_group_rules():
+    """
+    Test that the result is really a group:
+    it has identity, inverses and is closed
+    """
+    for m, n, torus in [(3, 3, False), (3, 4, False), (4, 4, False), (3, 3, True)]:
+        group = symmetry_group(m, n, torus)
+        assert identity(m * n) in group, (m, n, torus)
+        for perm in group:
+            assert is_permutation(perm)
+            assert inverse(perm) in group, (m, n, torus)
+            for other in group:
+                assert compose(perm, other) in group, (m, n, torus)
+
+
+def test_canonical():
+    """
+    Test canonical form
+    """
+    group = symmetry_group(3, 3, False)
+    board = ['x', 'o', '', '', '', '', '', '', '']
+    for perm in group:
+        moved = apply_to_board(perm, board)
+        assert canonical_form(moved, group) == canonical_form(board, group)
+
+    corner = ['x', '', '', '', '', '', '', '', '']
+    center = ['', '', '', '', 'x', '', '', '', '']
+    assert are_same(corner, center, group) is False
+
+    forms = []
+    for cell in range(9):
+        one_x = ['', '', '', '', '', '', '', '', '']
+        one_x[cell] = 'x'
+        form = canonical_form(one_x, group)
+        if form not in forms:
+            forms.append(form)
+    assert len(forms) == 3
+
+    torus_group = symmetry_group(3, 3, True)
+    assert are_same(corner, center, torus_group)
+
+
+def test_with_team_code():
+    """
+    Test that our group is the same as in bfs.py
+    and works with counting.py
+    """
+    from counting import burnside, polya
+
+    group = symmetry_group(3, 3, False)
+    assert burnside(group) == 2862
+    assert polya(group, 1, 0) == 3
 
 if __name__ == '__main__':
     all_tests = (
@@ -412,6 +538,12 @@ if __name__ == '__main__':
         test_bfs,
         test_main,
         test_guitest2,
+        test_permutations,
+        test_generators,
+        test_group_order,
+        test_group_rules,
+        test_canonical,
+        test_with_team_code
     )
     for test in all_tests:
         test()

@@ -5,49 +5,7 @@ BFS state space exploration module for generalized Tic-Tac-Toe.
 from collections import deque
 import time
 
-from bot import (
-    create_numbered_board,
-    permutation,
-    )
-
-
-def get_symmetries(m: int, n: int, torus: bool = False) -> list[list[int]]:
-    """
-    Generates all unique index permutations for an m x n board (standard or torus).
-
-    :param m: Number of rows.
-    :param n: Number of columns.
-    :param torus: Enable cyclic torus shifts if True.
-    :return: List of flat index permutations of length m * n.
-
-    >>> len(get_symmetries(3, 3, torus=False))
-    8
-    >>> len(get_symmetries(3, 3, torus=True))
-    72
-    """
-    board = [[''] * n for _ in range(m)]
-    num_board = create_numbered_board(board)
-    perm_board = permutation(num_board)
-    if not perm_board:
-        return []
-
-    symmetries = []
-    if not torus:
-        for matrix, _ in perm_board:
-            flat = [num for row in matrix for num in row]
-            symmetries.append(flat)
-    else:
-        for matrix, _ in perm_board:
-            for dr in range(m):
-                for dc in range(n):
-                    flat = []
-                    for r in range(m):
-                        for c in range(n):
-                            flat.append(matrix[(r + dr) % m][(c + dc) % n])
-                    if flat not in symmetries:
-                        symmetries.append(flat)
-
-    return symmetries
+from symmetry_group import symmetry_group
 
 
 def canonical(board: str, symmetries: list[list[int]]) -> str:
@@ -58,7 +16,7 @@ def canonical(board: str, symmetries: list[list[int]]) -> str:
     :param symmetries: List of index permutations.
     :return: Canonical board string.
 
-    >>> canonical('...x', get_symmetries(2, 2))
+    >>> canonical('...x', symmetry_group(2, 2, False))
     '...x'
     """
     opt = []
@@ -189,7 +147,7 @@ def bfs(
     winning_lines = get_winning_lines(m, n, k, torus)
 
     if use_symmetry and symmetries is None:
-        symmetries = get_symmetries(m, n, torus)
+        symmetries = symmetry_group(m, n, torus)
 
     queue = deque([start])
     visited = {start}

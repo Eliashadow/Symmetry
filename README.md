@@ -62,32 +62,41 @@ First-year Computer Science students, Applied Sciences Faculty, Ukrainian Cathol
 
 ## Overview
 
-This project implements an exact, symmetry-aware game-tree solver and playable CLI client for generalized $m \times n \times k$ board games on both flat grids and wrap-around torus topologies. By exploiting geometric symmetries and caching canonical board states, the engine collapses redundant branches and finds provably optimal moves significantly faster than brute-force minimax search.
+This project implements an exact, symmetry-aware game-tree solver, combinatorial board analyzer, and interactive CLI/GUI client for generalized $m \times n \times k$ board games on both flat grids and wrap-around torus topologies. By constructing the full automorphism group of the board and caching canonical states, the engine collapses redundant branches, benchmarks state-space reductions via BFS, and computes theoretical configuration counts using Burnside's lemma and Pólya's enumeration theorem.
 
 ## How It Works
 
 1. **CLI Configuration & Validation** — `argparse` parses grid dimensions ($m \times n$), winning streak length $k$, player symbol (`'x'` or `'0'`), and board topology (`'default'` or `'torus'`), normalizing inputs before initializing the board.
 2. **Winning-Line & State Detection** — generates all valid horizontal, vertical, and diagonal winning lines (with modular wrap-around for torus mode) and classifies positions as `'ongoing'`, `'x_wins'`, `'o_wins'`, `'draw'`, or `'invalid'`.
-3. **Dihedral Symmetry & Orbit Pruning** — computes dimension-preserving rotations and reflections (`'0'`, `'90'`, `'180'`, `'270'`, `'v'`, `'h'`, `'d1'`, `'d2'`), detects stabilizer symmetries, and groups equivalent empty cells into orbits so only one representative move per orbit is searched.
-4. **Canonical Transposition Table** — maps symmetric orientations of a position to a single lexicographically minimal string key (`cannonizer`) to reuse `EXACT`, `LOWERBOUND`, and `UPPERBOUND` scores across transposed branches.
-5. **Heuristic Move Ordering** — ranks candidate cells by winning-line participation and proximity to the board center to maximize alpha-beta cutoffs.
-6. **Depth-Adjusted Negamax Search** — recursively evaluates the game tree with alpha-beta pruning, scoring terminal wins as `-(win_score - depth)` so the bot prefers faster wins and delays losses as long as possible.
+3. **Algebraic Symmetry Group & Orbit Pruning** — constructs the board's symmetry group via algebraic closure of rotations, reflections, and (on torus boards) cyclic row/column shifts, then partitions empty cells into stabilizer orbits so only one representative move per orbit is searched.
+4. **Canonical Transposition Table** — maps symmetric orientations of a position to a single lexicographically minimal key (`canonical_form` / `cannonizer`) to reuse `EXACT`, `LOWERBOUND`, and `UPPERBOUND` scores across transposed branches.
+5. **Heuristic Move Ordering & Negamax Search** — ranks candidate cells by winning-line participation and center proximity, scoring terminal wins as `-(win_score - depth)` so the bot prefers faster wins and delays losses as long as possible.
+6. **Combinatorial Enumeration & BFS Analytics** — calculates non-equivalent board counts using Burnside's lemma and Pólya's enumeration theorem alongside empirical reachable state counts and runtime benchmarks with and without symmetry pruning.
+
 
 ## Project Structure
 
 ```text
-├── main.py          # CLI game loop orchestrating human vs. bot turns
-├── config.py        # Shared constants (board markers and scan direction vectors)
-├── interface.py     # CLI argument parsing, input validation, and console I/O
-├── rules.py         # Winning-line completion checks and terminal game-state detection
-├── bot.py           # Symmetry transforms, orbit pruning, winning-line generators, and Negamax solver
-├── tests.py         # Exhaustive, randomized, and oracle-verified stress tests
-└── README.md        # Project documentation
+├── main.py             # CLI game loop orchestrating human vs. bot turns and analytics
+├── config.py           # Shared constants (board markers and scan direction vectors)
+├── interface.py        # CLI argument parsing, input validation, and console I/O
+├── rules.py            # Winning-line completion checks and terminal game-state detection
+├── permutations.py     # Flat board permutation primitives (compose, inverse, power, apply)
+├── symmetry_group.py   # Generators and algebraic closure for flat and torus symmetry groups
+├── canonical.py        # Canonical board representation and symmetry equivalence checks
+├── bot.py              # Stabilizer orbit pruning, move ordering, Negamax solver, and oracle verifier
+├── counting.py         # Burnside's lemma and Pólya enumeration for non-equivalent board counts
+├── bfs.py              # Breadth-first state-space exploration and symmetry reduction benchmarks
+├── analytics.py        # CLI analytics interface combining BFS benchmarks with Burnside/Pólya counts
+├── guitest2.py         # Tkinter graphical user interface prototype
+├── tests.py            # Exhaustive, randomized, and oracle-verified stress tests
+└── README.md           # Project documentation
+
 ```
 
 ## Requirements
 
-* **Python 3.10+** (uses built-in union type annotations `X | Y`)
+* **Python 3.10+**
 
 ## Usage
 
@@ -105,6 +114,13 @@ python main.py -m 3 -n 3 -k 3 -p 0 -b torus
 ```text
 Enter row: 1
 Enter column: 1
+```
+
+4. Launch the Tkinter GUI prototype:
+
+```bash
+python guitest2.py
+
 ```
 
 ## Parameters

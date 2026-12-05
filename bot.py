@@ -11,208 +11,45 @@ from config import (
     EMPTY,
 )
 
-def transpose(board: list[list]) -> list[list]:
-    """
-    Creates new matrix with NxM instead of MxN
+from permutations import (
+    to_flat)
 
-    :param board: list[list], A 2D list representing game board
+from canonical import canonical_form
 
-    :return: list[list], A list of lists which represents board reflected by main diagonal
-
-    >>> board = [['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']]
-    >>> transpose(board)
-    [['0', '0', '', '0'], ['x', 'x', '', 'x'], ['', '', '', 'x'], ['0', '0', '0', '0']]
-    >>> transpose(board) != board
-    True
-    >>> board = None
-    >>> transpose(board)
-    """
-
-    if not board or not board[0]:
-        return None
-
-    m, n = len(board), len(board[0])
-    transformed_board = [[board[row][col] for row in range(m)] for col in range(n)]
-
-    return transformed_board
-
-
-def flip(board: list[list], h_axis: bool = False, v_axis: bool = False) -> list[list]:
-    """
-    Creates new matrix with reflection by horizontal or vertical axis
-
-    :param board: list[list], A 2D list representing game board
-    :param h_axis: bool, by default False, A setting to make vertical flip
-    :param v_axis: bool, by default False, A setting to make horizontal flip
-
-    :return: list[list], A list with lists which represents board reflected by applied axis
-
-    >>> board = None
-    >>> flip(board)
-    >>> board = [['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']]
-    >>> flip(board)
-    [['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']]
-    >>> flip(board, True)
-    [['0', 'x', 'x', '0'], ['', '', '', '0'], ['0', 'x', '', '0'], ['0', 'x', '', '0']]
-    >>> flip(board, True) != board
-    True
-    >>> flip(board, v_axis = True)
-    [['0', '', 'x', '0'], ['0', '', 'x', '0'], ['0', '', '', ''], ['0', 'x', 'x', '0']]
-    >>> flip(board, True, True)
-    [['0', 'x', 'x', '0'], ['0', '', '', ''], ['0', '', 'x', '0'], ['0', '', 'x', '0']]
-    """
-
-    if not board or not board[0]:
-        return None
-
-    transformed_board = board[::]
-
-    m, n = len(board), len(board[0])
-    if v_axis and h_axis:
-        transformed_board = [[board[row][j-1] for j in range(n, 0, -1)] for row in range(m)]
-        transformed_board = [transformed_board[i-1] for i in range(m, 0, -1)]
-    elif h_axis:
-        transformed_board = [board[i-1] for i in range(m, 0, -1)]
-    elif v_axis:
-        transformed_board = [[board[row][j-1] for j in range(n, 0, -1)] for row in range(m)]
-
-    return transformed_board
-
-
-def create_numbered_board(board: list[list]) -> list[list]:
-    """
-    Creates numbered board
-
-    :param board: list[list], A 2D list representing game board
-
-    :return: list[list], A list of lists with numbered cells
-    >>> board = [['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']]
-    >>> create_numbered_board(board)
-    [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15]]
-
-    """
-
-    m, n = len(board), len(board[0])
-    numbered_board = []
-
-    counter = 0
-    for _ in range(m):
-        row = []
-        for _ in range(n):
-            row.append(counter)
-            counter += 1
-        numbered_board.append(row)
-
-    return numbered_board
-
-
-def permutation(board: list[list]) -> list[tuple[list, str]] | None:
-    '''
-    Generates unique symmetry transformations of the board preserve its dimension
-
-    Applies transformation in the following order:
-    1. '0' - identity
-    2. '90' -  90-degree clockwise rotation
-    3. '180' - 180-degree clockwise rotation
-    4. '270' - 270-degree clockwise rotation
-    5. 'v' - Flip vertical h-axis
-    6. 'h' - Flip horizontal v-axis
-    7. 'd1' - Main diagonal reflectiom
-    8. 'd2' - Sup diagonal reflection
-
-    :param board: list[list], A 2D list representing game board
-
-    :return: list[tuple[list, str]] | None, A list of tuples with transformed board
-    and names of symmetries, or None if the board is empty
-
-    >>> board = [['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']]
-    >>> permutation(board)
-    [([['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']], '0'), \
-([['0', '', '0', '0'], ['x', '', 'x', 'x'], ['x', '', '', ''], ['0', '0', '0', '0']], '90'), \
-([['0', 'x', 'x', '0'], ['0', '', '', ''], ['0', '', 'x', '0'], ['0', '', 'x', '0']], '180'), \
-([['0', '0', '0', '0'], ['', '', '', 'x'], ['x', 'x', '', 'x'], ['0', '0', '', '0']], '270'), \
-([['0', 'x', 'x', '0'], ['', '', '', '0'], ['0', 'x', '', '0'], ['0', 'x', '', '0']], 'v'), \
-([['0', '', 'x', '0'], ['0', '', 'x', '0'], ['0', '', '', ''], ['0', 'x', 'x', '0']], 'h'), \
-([['0', '0', '', '0'], ['x', 'x', '', 'x'], ['', '', '', 'x'], ['0', '0', '0', '0']], 'd1'), \
-([['0', '0', '0', '0'], ['x', '', '', ''], ['x', '', 'x', 'x'], ['0', '', '0', '0']], 'd2')]
-    '''
-
-    if not board or not board[0]:
-        return None
-
-    permutations = [(board, '0'),
-                    (flip(transpose(board), v_axis=True), '90'),
-                    (flip(board, True, True), '180'),
-                    (transpose(flip(board, v_axis=True)), '270'),
-                    (flip(board, h_axis=True), 'v'),
-                    (flip(board, v_axis=True), 'h'),
-                    (transpose(board), 'd1'),
-                    (transpose(flip(board, True, True)), 'd2')
-            ]
-
-    correct_permutations = []
-
-    m, n = len(board), len(board[0])
-
-    for perm, name in permutations:
-        # Checking for non-squared boards
-        if (len(perm) == m and len(perm[0]) == n):
-            # Checking for duplicates
-            if all(perm != item[0] for item in correct_permutations):
-                correct_permutations.append((perm, name))
-
-    return correct_permutations
+from symmetry_group import symmetry_group
 
 
 def is_invariant(board: list[list],
                  valid_symmetries:list[list]
-                 ) -> list[tuple[list, str]] | None:
+                 ) -> list[list[int]]:
     '''
     Finds all board symmetries under which the current board state remains unchanged
 
     :param board: list[list], A 2D list representing game board
     :param numbered_board: list[list], A 2D list with numbered cells
 
-    :return: list[tuple[list, str]] | None, A list of tuples with numbered boards
-    and names of position and leave the board unchanged or None if the board is empty or invalid
-
+    :return: list[list[int]] A list of flat index permutations
 
     >>> board = [['0', 'x', '', '0'], ['0', 'x', '', '0'], ['', '', '', '0'], ['0', 'x', 'x', '0']]
-    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> valid_symmetries = symmetry_group(4, 4, False)
     >>> len(is_invariant(board, valid_symmetries)) in (1, 2, 4, 8)
     True
     >>> is_invariant(board, valid_symmetries)
-    [([[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15]], '0')]
+    [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]]
     >>> board = [['x', '', 'x'], ['', '0', ''], ['x', '', 'x']]
-    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> valid_symmetries = symmetry_group(3, 3, False)
     >>> len(is_invariant(board, valid_symmetries))
     8
     '''
 
     if not board or not board[0]:
-        return None
+        return  []
 
-    m, n = len(board), len(board[0])
+    flat = to_flat(board)
+    length = len(flat)
 
-    result = []
-    for num_board, name in valid_symmetries:
-        is_same = True
-        for row in range(m):
-            for col in range(n):
-                pos_num = num_board[row][col]
-                orig_row = pos_num // n
-                orig_col = pos_num % n
-                if board[row][col] != board[orig_row][orig_col]:
-                    is_same = False
-                    break
-            if not is_same:
-                break
-
-        if is_same:
-            result.append((num_board, name))
-
-
-    return result
+    return [perm for perm in valid_symmetries
+            if all(flat[i] == flat[perm[i]] for i in range(length))]
 
 
 def get_move_orbits(board:list[list],
@@ -226,24 +63,25 @@ def get_move_orbits(board:list[list],
     :return: list[tuple[int, int]], A list of unique represantation for each distinct orbit
 
     >>> board = [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']]
-    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> valid_symmetries = symmetry_group(4, 4, False)
     >>> len(get_move_orbits(board, is_invariant(board, valid_symmetries)))
     3
     '''
-    m, n = len(board), len(board[0])
+
+    n = len(board[0])
+    flat = to_flat(board)
     visited = set()
     unique_moves = []
 
-    for row in range(m):
-        for col in range(n):
-            if (row, col) in visited or board[row][col] != EMPTY:
-                continue
-            unique_moves.append((row, col))
-            for num_board, _ in stablizer_list:
-                pos_num = num_board[row][col]
-                orig_row = pos_num // n
-                orig_col = pos_num % n
-                visited.add((orig_row, orig_col))
+    for i, cell in enumerate(flat):
+        if i in visited or cell != EMPTY:
+            continue
+
+        unique_moves.append((i//n, i%n))
+        visited.add(i)
+
+        for perm in stablizer_list:
+            visited.add(perm[i])
 
     return unique_moves
 
@@ -338,22 +176,9 @@ def cannonizer(board:list[list], valid_symmetries:list[list], current_player:str
 
     :return: str, A canon postion on a board represented with string
     """
-    m, n = len(board), len(board[0])
-
-    str_boards = []
-    for num_board, _ in valid_symmetries:
-        str_board = ''
-        for i in range(m):
-            for j in range(n):
-                pos_num = num_board[i][j]
-                orig_row = pos_num // n
-                orig_col = pos_num % n
-                cell = board[orig_row][orig_col]
-                str_board += cell if cell else '.'
-
-        str_boards.append(str_board)
-
-    return min(str_boards) + current_player
+    flat = [cell if cell else '.' for cell in to_flat(board)]
+    canon_board = canonical_form(flat, valid_symmetries)
+    return ''.join(canon_board) + current_player
 
 
 def negamax(board:list[list],
@@ -394,7 +219,7 @@ def negamax(board:list[list],
     [(0, 0), (0, 1), (0, 2)], [(1, 0), (1, 1), (1, 2)], [(2, 0), (2, 1), (2, 2)],\
     [(0, 0), (1, 0), (2, 0)], [(0, 1), (1, 1), (2, 1)], [(0, 2), (1, 2), (2, 2)],\
     [(0, 0), (1, 1), (2, 2)], [(0, 2), (1, 1), (2, 0)]]
-    >>> valid_symmetries = permutation(create_numbered_board(board))
+    >>> valid_symmetries = symmetry_group(3, 3, False)
     >>> stabilizers = is_invariant(board, valid_symmetries)
     >>> unique_moves = get_move_orbits(board, stabilizers)
     >>> priorities = get_cell_priority(3, 3, winning_lines)
@@ -733,12 +558,14 @@ def verify_bot(board:list[list],
             k: int,
             player:str,
             torus:bool = False) -> None:
-
+    """
+    Verifies alpha-beta symmetry bot with naive version
+    """
     m, n = len(board), len(board[0])
 
     win_score = m * n + 10
     winning_lines = get_winning_lines(m, n, k, torus)
-    valid_symmetries = permutation(create_numbered_board(board))
+    valid_symmetries = symmetry_group(m, n, torus)
     cell_priority = get_cell_priority(m, n, winning_lines)
     cache_table = {}
 

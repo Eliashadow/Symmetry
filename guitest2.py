@@ -3,7 +3,8 @@ graphic interface. TEST
 '''
 import tkinter as tk
 from tkinter import messagebox
-from bot import (get_winning_lines, permutation, get_bot_move, create_numbered_board)
+from bot import (get_winning_lines, get_bot_move)
+from symmetry_group import symmetry_group
 from rules import check_game
 from interface import (create_board, input_validation)
 from config import (X, O, EMPTY)
@@ -52,7 +53,7 @@ def new_game():
     state['player'] = player
     state['bot_symbol'] = O if player == X else X
     state['winning_lines'] = get_winning_lines(m, n, k, board_type == 'torus')
-    state['valid_symmetries'] = permutation(create_numbered_board(state['board']))
+    state['valid_symmetries'] = symmetry_group(m, n, board_type == 'torus')
     state['cache_table'] = {}
 
     show(bot, bot_set)
