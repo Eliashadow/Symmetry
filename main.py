@@ -8,10 +8,7 @@ from config import (
 )
 
 from bot import (
-    get_winning_lines,
     get_bot_move,
-    build_lines_by_cell,
-    get_cell_priority
 )
 
 from symmetry_group import symmetry_group
@@ -24,7 +21,10 @@ from interface import (
 )
 
 from rules import (
-    check_game
+    check_game,
+    build_lines_by_cell,
+    get_cell_priority,
+    get_winning_lines
 )
 
 import analytics

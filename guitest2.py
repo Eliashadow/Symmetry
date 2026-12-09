@@ -4,13 +4,13 @@ graphic interface. TEST
 import tkinter as tk
 from tkinter import messagebox
 from bot import (
-    build_lines_by_cell,
     get_bot_move,
-    get_cell_priority,
-    get_winning_lines,
 )
 from symmetry_group import symmetry_group
-from rules import check_game
+from rules import (check_game,
+                build_lines_by_cell,
+                get_cell_priority,
+                get_winning_lines)
 from interface import (create_board, input_validation)
 from config import (X, O, EMPTY)
 

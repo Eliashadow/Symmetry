@@ -1,7 +1,7 @@
 """
 Unit and stress tests for all project modules.
 """
-
+from copy import deepcopy
 from contextlib import redirect_stdout
 import io
 import itertools
@@ -134,25 +134,25 @@ def test_lines():
     for m, n, k in itertools.product(range(2, 7), range(2, 7), range(2, 7)):
         if k <= max(m, n):
             h, w = max(0, m - k + 1), max(0, n - k + 1)
-            lines = bot.winning_lines_basic(m, n, k)
+            lines = rules.winning_lines_basic(m, n, k)
             assert len(lines) == m * w + n * h + 2 * h * w, (m, n, k)
-            assert bot.get_winning_lines(m, n, k, False) == lines
+            assert rules.get_winning_lines(m, n, k, False) == lines
 
     for (m, n, k), count in {(3, 3, 3): 12, (4, 4, 3): 64, (4, 4, 4): 16, (3, 4, 3): 40}.items():
-        lines = bot.winning_lines_torus(m, n, k)
+        lines = rules.winning_lines_torus(m, n, k)
         assert len(lines) == count, (m, n, k)
         assert len({frozenset(line) for line in lines}) == count
         assert all(len(set(line)) == k for line in lines)
-        assert bot.get_winning_lines(m, n, k, True) == lines
+        assert rules.get_winning_lines(m, n, k, True) == lines
 
-    assert [(0, 1), (1, 2), (2, 0)] in bot.winning_lines_torus(3, 3, 3)
+    assert [(0, 1), (1, 2), (2, 0)] in rules.winning_lines_torus(3, 3, 3)
 
 
 def test_check_game_3x3():
     """
     Test has_line and check_game in rules.py across all 3^9 boards
     """
-    lines = bot.winning_lines_basic(3, 3, 3)
+    lines = rules.winning_lines_basic(3, 3, 3)
     assert rules.has_line([[X, X, X], [EMPTY, O, EMPTY], [O, EMPTY, EMPTY]], lines, X) is True
     assert rules.has_line([[X, X, EMPTY], [EMPTY, O, EMPTY], [O, EMPTY, EMPTY]], lines, X) is False
 
@@ -170,7 +170,7 @@ def test_check_game_3x3():
     }, counts
 
     board = [[O, X, EMPTY], [EMPTY, O, X], [X, EMPTY, EMPTY]]
-    assert rules.check_game(board, bot.winning_lines_torus(3, 3, 3)) == 'x_wins'
+    assert rules.check_game(board, rules.winning_lines_torus(3, 3, 3)) == 'x_wins'
     assert rules.check_game(board, lines) == 'ongoing'
 
     both_win = [[X, X, X], [O, O, O], [EMPTY, EMPTY, EMPTY]]
@@ -182,7 +182,7 @@ def test_random_games():
     Stress test check_game on random legal playouts
     """
     for (m, n, k), torus in itertools.product([(3, 3, 3), (4, 4, 3), (5, 5, 4)], [False, True]):
-        lines = (bot.winning_lines_torus if torus else bot.winning_lines_basic)(m, n, k)
+        lines = (rules.winning_lines_torus if torus else rules.winning_lines_basic)(m, n, k)
         for _ in range(200):
             board = [[EMPTY] * n for _ in range(m)]
             cells = [(r, c) for r in range(m) for c in range(n)]
@@ -211,31 +211,147 @@ def test_bot_transformations():
     b_br = [[EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, X]]
     assert bot.cannonizer(b_tl, syms_3x3, O) == bot.cannonizer(b_br, syms_3x3, O)
 
-    lines_3x3 = bot.winning_lines_basic(3, 3, 3)
-    priorities = bot.get_cell_priority(3, 3, lines_3x3)
+    lines_3x3 = rules.winning_lines_basic(3, 3, 3)
+    priorities = rules.get_cell_priority(3, 3, lines_3x3)
     assert priorities[1][1] == (4, -0.0)
     assert priorities[1][1] > priorities[0][0] > priorities[0][1]
 
-    cell_lines = bot.build_lines_by_cell(3, 3, lines_3x3)
+    cell_lines = rules.build_lines_by_cell(3, 3, lines_3x3)
     assert bot.check_win(b_tl, cell_lines, None) is False
     assert bot.check_win(b_tl, cell_lines, (0, 1)) is False
     win_board = [[X, X, X], [O, O, EMPTY], [EMPTY, EMPTY, EMPTY]]
     assert bot.check_win(win_board, cell_lines, (0, 2)) is True
 
 
+def naive_negamax(board:list[list],
+            win_score: int,
+            current_player:str,
+            cell_lines:list[list[tuple]],
+            move:tuple=None,
+            depth:int = 0) -> int:
+    """
+    Just full dfs negamax without shortcuts
+
+    :param board: list[list], A 2D list representing game board
+    :param win_score, int, A max grade for turn
+    :param current_player: str, A sign of player 'x' or '0'
+    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param move: tuple[int, int], A move on board represented with tuple,
+    at the start of the game is None
+    :param depth: int, A counter to make wins with less number of turns priority
+    or make losing as long as possible
+
+    :return: int, A grade of ideal played game
+    """
+
+    if bot.check_win(board, cell_lines, move):
+        return -(win_score - depth)
+
+    legal_moves = [
+        (r, c)
+        for r in range(len(board))
+        for c in range(len(board[0]))
+        if board[r][c] == EMPTY
+    ]
+
+    if not legal_moves:
+        return 0
+
+    best_grade = float('-inf')
+
+    next_player = X if current_player == O else O
+
+    for next_move in legal_moves:
+        row, col = next_move
+
+        board[row][col] = current_player
+
+        grade = -naive_negamax(board,
+                    win_score,
+                    next_player,
+                    cell_lines,
+                    next_move,
+                    depth+1)
+
+        board[row][col] = EMPTY
+
+        best_grade = max(best_grade, grade)
+
+    return best_grade
+
+
+def verify_bot(board:list[list],
+            k: int,
+            player:str,
+            torus:bool = False) -> None:
+    """
+    Verifies alpha-beta symmetry bot with naive version
+    """
+    m, n = len(board), len(board[0])
+
+    win_score = m * n + 10
+    winning_lines = rules.get_winning_lines(m, n, k, torus)
+    valid_symmetries = symmetry_group(m, n, torus)
+    cell_priority = rules.get_cell_priority(m, n, winning_lines)
+    cell_lines = rules.build_lines_by_cell(m, n, winning_lines)
+    cache_table = {}
+
+    naive = naive_negamax(deepcopy(board),
+                  win_score,
+                  player,
+                  cell_lines)
+
+    algo = bot.small_negamax(deepcopy(board),
+                   win_score,
+                   player,
+                   cell_lines,
+                   cell_priority,
+                   valid_symmetries,
+                   cache_table,
+    )
+
+    assert naive == algo, f"Score mismatch: {algo} != {naive}"
+
+    bot_move = bot.get_small_bot_move(deepcopy(board),
+                            player,
+                            cache_table,
+                            valid_symmetries,
+                            cell_lines,
+                            cell_priority,
+                            )
+
+    assert bot_move is not None, "Bot returned on not finished board"
+
+    r, c = bot_move
+
+    test_board = deepcopy(board)
+    test_board[r][c] = player
+
+    next_player = O if player == X else O
+
+    score = -naive_negamax(test_board,
+                           win_score,
+                           next_player,
+                           cell_lines,
+                           bot_move,
+                           1
+                           )
+
+    assert score == naive, f"Suboptimal move {bot_move}: {score} != {naive}"
+
 def test_bot():
     """
-    Test negamax, naive_negamax, get_bot_move, and verify_bot in bot.py
+    Test negamax, naive_negamax, get_bot_move, and verify_bot
     """
     board_3x3 = [[EMPTY] * 3 for _ in range(3)]
-    bot.verify_bot(board_3x3, k=3, player=X, torus=False)
-    bot.verify_bot(board_3x3, k=3, player=X, torus=True)
+    verify_bot(board_3x3, k=3, player=X, torus=False)
+    verify_bot(board_3x3, k=3, player=X, torus=True)
 
     board_2x3 = [[EMPTY] * 3 for _ in range(2)]
-    bot.verify_bot(board_2x3, k=3, player=X, torus=False)
+    verify_bot(board_2x3, k=3, player=X, torus=False)
 
     after_x_center = [[EMPTY, EMPTY, EMPTY], [EMPTY, X, EMPTY], [EMPTY, EMPTY, EMPTY]]
-    bot.verify_bot(after_x_center, k=3, player=O, torus=False)
+    verify_bot(after_x_center, k=3, player=O, torus=False)
 
     endgame_4x4 = [
         [X, O, X, EMPTY],
@@ -243,14 +359,71 @@ def test_bot():
         [O, EMPTY, X, EMPTY],
         [EMPTY, O, EMPTY, EMPTY],
     ]
-    bot.verify_bot(endgame_4x4, k=3, player=X, torus=False)
+    verify_bot(endgame_4x4, k=3, player=X, torus=False)
 
     full_board = [[X, O, X], [X, O, O], [O, X, X]]
     syms = symmetry_group(3, 3, False)
-    lines = bot.winning_lines_basic(3, 3, 3)
-    cell_lines = bot.build_lines_by_cell(3, 3, lines)
-    priorities = bot.get_cell_priority(3, 3, lines) 
+    lines = rules.winning_lines_basic(3, 3, 3)
+    cell_lines = rules.build_lines_by_cell(3, 3, lines)
+    priorities = rules.get_cell_priority(3, 3, lines) 
     assert bot.get_bot_move(full_board, X, {}, syms, cell_lines, priorities, lines) is None
+
+
+def test_big_bot():
+    """
+    Test bot on boards bigger than 16 cells
+    """
+
+    empty_5x5 = interface.create_board(5, 5)
+
+    assert bot.get_move_candidates(empty_5x5) == [(2, 2)]
+
+    corner_board = interface.create_board(5, 5)
+    corner_board[0][0] = X
+
+    assert sorted(bot.get_move_candidates(corner_board, radius=1)) == [(0, 1), (1, 0), (1, 1)]
+
+    assert len(bot.get_move_candidates(corner_board, torus=True, radius=1)) == 8
+
+    lines_3x3 = rules.winning_lines_basic(3, 3, 3)
+    eval_board = [[X, X, EMPTY], [O, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY]]
+    assert bot.evaluate_board(eval_board, lines_3x3, X) == 110
+    assert bot.evaluate_board(eval_board, lines_3x3, O) == -110
+
+    blocked_board = [[X, O, X], [EMPTY, EMPTY, EMPTY], [EMPTY, EMPTY, EMPTY]]
+    assert bot.evaluate_board(blocked_board, lines_3x3, X) == 30
+
+    draw_board = [[X, O, X], [O, X, O], [O, X, O]]
+    assert bot.evaluate_board(draw_board, lines_3x3, X) == 0
+
+
+    lines_5x5 = rules.winning_lines_basic(5, 5, 4)
+    syms_5x5 = symmetry_group(5, 5, False)
+    cell_lines_5x5 = rules.build_lines_by_cell(5, 5, lines_5x5)
+    priorities_5x5 = rules.get_cell_priority(5, 5, lines_5x5)
+
+    assert bot.get_bot_move(
+        empty_5x5, X, {}, syms_5x5, cell_lines_5x5, priorities_5x5, lines_5x5
+    ) == (2, 2)
+
+    win_in_one = interface.create_board(5, 5)
+    win_in_one[0][0] = win_in_one[0][1] = win_in_one[0][2] = X
+    win_in_one[2][0] = win_in_one[2][1] = O
+    assert bot.get_bot_move(
+        win_in_one, X, {}, syms_5x5, cell_lines_5x5, priorities_5x5, lines_5x5, torus=False
+    ) == (0, 3)
+
+    must_block = interface.create_board(5, 5)
+    must_block[2][0] = must_block[2][1] = must_block[2][2] = O
+    must_block[0][0] = must_block[4][4] = X
+    assert bot.get_bot_move(
+        must_block, X, {}, syms_5x5, cell_lines_5x5, priorities_5x5, lines_5x5, torus=False
+    ) == (2, 3)
+
+    full_5x5 = [[X if (r + c) % 2 == 0 else O for c in range(5)] for r in range(5)]
+    assert bot.get_bot_move(
+        full_5x5, X, {}, syms_5x5, cell_lines_5x5, priorities_5x5, lines_5x5, torus=False
+    ) is None
 
 
 def test_counting():
@@ -538,6 +711,7 @@ if __name__ == '__main__':
         test_random_games,
         test_bot_transformations,
         test_bot,
+        test_big_bot,
         test_counting,
         test_bfs,
         test_main,
