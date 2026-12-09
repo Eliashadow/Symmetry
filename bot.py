@@ -131,6 +131,7 @@ def cannonizer(board:list[list], valid_symmetries:list[list], current_player:str
     :param board: list[list], A 2D list representing game board
     :param valid_symmetries: list[list], A list of tuples with transformed board
     and names of symmetries
+    :param current_player: str, A sign of player 'x' or '0'
 
     :return: str, A canon postion on a board represented with string
     """
@@ -158,7 +159,8 @@ def small_negamax(board:list[list],
     :param board: list[list], A 2D list representing game board
     :param win_score, int, A max grade for turn
     :param current_player: str, A sign of player 'x' or '0'
-    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
+    A dict for each cell and their winning lines
     :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
     :param valid_symmetries: list[list], A list of lists with transformed board
     :param cache_table: dict[str, tuple[int, str]], A dict with canon positon as key
@@ -396,6 +398,8 @@ def big_negamax(board:list[list],
     :param win_score, int, A max grade for turn
     :param current_player: str, A sign of player 'x' or '0'
     :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
+    A dict for each cell and their winning lines
     :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
     :param valid_symmetries: list[list], A list of lists with transformed board
     :param cache_table: dict[str, tuple[int, str]], A dict with canon positon as key
@@ -406,6 +410,9 @@ def big_negamax(board:list[list],
     :param beta: float, An upper bound of grading, at the start of the game is float('inf')
     :param depth: int, A counter to make wins with less number of turns priority
     or make losing as long as possible
+    :param max_depth: int, A cap of recursion by defalut 6
+    :param torus: bool, If false default else for torus
+    :param piece_counter: int, A counter of placed symbols by default 0
 
     :return: int, A grade of good played game
 
@@ -544,8 +551,10 @@ def get_small_bot_move(board:list[list],
     of smallest lexographical position and tuple as value
     with grade of the position and type of the grading 
     :param valid_symmetries: list[list], A list of lists with transformed board
-    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
-
+    :param cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
+    A dict for each cell and their winning lines
+    :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
+    
     :return: int, A result of negamax
 
     """
@@ -598,7 +607,7 @@ def get_small_bot_move(board:list[list],
 def get_big_bot_move(board:list[list],
             bot_symbol:str,
             valid_symmetries:list[list],
-            winning_lines,
+            winning_lines:list[list],
             cell_lines:dict[tuple[int, int], list[list[tuple[int, int]]]],
             cell_priority:list[list[tuple[int, float]]],
             torus:bool,
@@ -610,13 +619,16 @@ def get_big_bot_move(board:list[list],
 
     :param board: list[list], A 2D list representing game board
     :param bot_symbol: str, A sign of bot 'x' or '0'
-    :param cache_table: dict[str, tuple[int, str]], A dict with a key as string
-    of smallest lexographical position and tuple as value
-    with grade of the position and type of the grading 
     :param valid_symmetries: list[list], A list of lists with transformed board
     :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
+    A dict for each cell and their winning lines
+    :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
+    :param torus: bool, If false default else for torus
+    :param time_limit: float, A time limit of iterating by default 1.5
+    :param max_depth: int, A cap of recursion by defalut 6
 
-    :return: int, A result of negamax
+    :return: tuple[int, int], A good move 
 
     """
     m, n = len(board), len(board[0])
@@ -711,15 +723,28 @@ def get_big_bot_move(board:list[list],
 def get_bot_move(
     board: list[list],
     bot_symbol: str,
-    cache_table: dict,
+    cache_table: dict[str, tuple[int, str]],
     valid_symmetries: list[list[int]],
-    cell_lines: dict,
-    cell_priority,
-    winning_lines: list[list[tuple[int, int]]],
+    cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
+    cell_priority: list[list[tuple[int, float]]],
+    winning_lines: list[list[tuple]],
     torus: bool = False,
-) -> tuple[int, int] | None:
+) -> tuple[int, int]:
     """
     Handler of getting move from bot on different sizes of boards 
+
+    :param board: list[list], A 2D list representing game board
+    :param bot_symbol: str, A sign of bot 'x' or '0'
+    :param cache_table: dict[str, tuple[int, str]], A dict with canon positon as key
+    and tuple of limit and grade as value
+    :param valid_symmetries: list[list], A list of lists with transformed board
+    :param cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
+    A dict for each cell and their winning lines
+    :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
+    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param torus: bool, If false default else for torus
+
+    :return tuple[int, int], A move
     """
     m, n = len(board), len(board[0])
 
