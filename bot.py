@@ -2,6 +2,8 @@
 Bot logic module
 '''
 
+import time 
+
 from copy import deepcopy
 
 from config import (
@@ -122,14 +124,38 @@ def get_cell_priority(m: int, n: int,
     return priorities
 
 
+def build_lines_by_cell(m:int,
+                        n: int,
+                        winning_lines: list[list[tuple[int, int]]]
+                    )-> dict[tuple[int, int], list[list[tuple[int, int]]]]:
+    """
+    Builds dict for each cell with winning lines
+
+    :param m: int, A number of rows
+    :param n: int, A number of columns
+    :param winning_lines: list[list[tuple[int, int]]], A list of list with winning lines
+
+    :return dict[tuple[int, int], list[list[tuple[int, int]]]]:
+    A dict for each cell and their winning lines
+
+    """
+    cell_lines = {(row, column): [] for row in range(m) for column in range(n)}
+    for line in winning_lines:
+        for cell in line:
+            cell_lines[cell].append(line)
+
+    return cell_lines
+
+
 def check_win(board: list[list],
-                winning_lines: list[list[tuple]],
+                cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
                 move: tuple[int, int] = None) -> bool:
     '''
     Checks if there is a winner after move return True for win
 
     :param board: list[list], A 2D list representing game board
-    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param cell_lines: dict[tuple[int, int], list[list[tuple[int, int]]]],
+    A dict for each cell and their winning lines
     :param move: tuple[int, int], A move on board represented with tuple,
     at the start of the game is None
 
@@ -141,25 +167,21 @@ def check_win(board: list[list],
     [(0, 0), (1, 1), (2, 2)], [(0, 2), (1, 1), (2, 0)],]
     >>> board = [['x', 'x', 'x'], ['', '0', ''], ['x', '', 'x']]
     >>> move = (0, 1)
-    >>> check_win(board, winning_lines, move)
+    >>> cell_lines = build_lines_by_cell(len(board), len(board[0]), winning_lines)
+    >>> check_win(board, cell_lines, move)
     True
     '''
     if not move:
         return False
 
-
-    sorted_wins = []
-    for line in winning_lines:
-        if move in line:
-            sorted_wins.append(line)
-
     row, col = move
+    symbol = board[row][col]
     if board[row][col] == EMPTY:
         return False
 
     if any(
-        all(board[row][col] == board[win_row][win_col] for win_row, win_col in line)
-        for line in sorted_wins):
+        all(board[row][col] == symbol for row, col in line)
+        for line in cell_lines[move]):
 
         return True
 
@@ -181,10 +203,10 @@ def cannonizer(board:list[list], valid_symmetries:list[list], current_player:str
     return ''.join(canon_board) + current_player
 
 
-def negamax(board:list[list],
+def small_negamax(board:list[list],
             win_score: int,
             current_player:str,
-            winninng_lines:list[list[tuple]],
+            cell_lines:dict[tuple[int, int], list[list[tuple[int, int]]]],
             cell_priority:list[tuple],
             valid_symmetries:list[tuple[list, str]],
             cache_table:dict[str, tuple[int, str]],
@@ -195,6 +217,7 @@ def negamax(board:list[list],
     """
     Alpha-beta cutting with cache table two scenario end of the game and recursive
     Alpha-beta cuttig allows to shorten the game tree destroying not optimal variation
+    Only for small board gives. Returns THE best result.
 
     :param board: list[list], A 2D list representing game board
     :param win_score, int, A max grade for turn
@@ -222,16 +245,18 @@ def negamax(board:list[list],
     >>> valid_symmetries = symmetry_group(3, 3, False)
     >>> stabilizers = is_invariant(board, valid_symmetries)
     >>> unique_moves = get_move_orbits(board, stabilizers)
+    >>> cell_lines = build_lines_by_cell(3, 3, winning_lines)
     >>> priorities = get_cell_priority(3, 3, winning_lines)
     >>> unique_moves.sort(key=lambda pos: priorities[pos[0]][pos[1]], reverse=True)
     >>> midgame_board = [['x', 'x', ''],['0', '0', ''],['', '', '']]
     >>> cache_table = {} 
-    >>> negamax(midgame_board, win_score, 'x', winning_lines,\
+    >>> cell = build_lines_by_cell(len(board), len(board[0]), winning_lines)
+    >>> small_negamax(midgame_board, win_score, 'x', cell_lines,\
     priorities, valid_symmetries, cache_table)
     18
     """
 
-    if check_win(board, winninng_lines, move):
+    if check_win(board, cell_lines, move):
         return -(win_score - depth)
 
     canon = cannonizer(board, valid_symmetries, current_player)
@@ -273,10 +298,10 @@ def negamax(board:list[list],
 
         board[row][col] = current_player
 
-        grade  = -negamax(board,
+        grade  = -small_negamax(board,
                     win_score,
                     next_player,
-                    winninng_lines,
+                    cell_lines,
                     cell_priority,
                     valid_symmetries,
                     cache_table,
@@ -307,6 +332,254 @@ def negamax(board:list[list],
         cache_table[canon] = (copy_grade, 'LOWERBOUND')
     else:
         cache_table[canon] = (copy_grade, 'EXACT')
+
+    return best_grade
+
+
+def get_move_candidates(board:list[list[str]],
+                        torus: bool = False,
+                        radius:int = 2) -> list[tuple[int, int]]:
+    """
+    Get moves within radius of already placed symbol
+
+    :param board: list[list], A 2D list representing game board
+    :param torus: bool, If false default else for torus
+    :param radius: int, If None 2 else radius
+
+    :return list[tuple[int, int]]: A list of shorten moves within two cells of already places symbol
+
+    >>> empty_board = [['' for _ in range(5)] for _ in range(5)]
+    >>> get_move_candidates(empty_board)
+    [(2, 2)]
+    >>> board = [['' for _ in range(5)] for _ in range(5)]
+    >>> board[0][0] = 'x'
+    >>> sorted(get_move_candidates(board, torus=False, radius=1))
+    [(0, 1), (1, 0), (1, 1)]
+    >>> sorted(get_move_candidates(board, torus=True, radius=1))
+    [(0, 1), (0, 4), (1, 0), (1, 1), (1, 4), (4, 0), (4, 1), (4, 4)]
+    """
+
+    m, n = len(board), len(board[0])
+
+    placed = [
+        (row, column)
+        for row in range(m)
+        for column in range(n)
+        if board[row][column] != EMPTY
+    ]
+
+    if not placed:
+        return [(m//2, n//2)]
+
+
+    candidates = set()
+    for r, c in placed:
+        for dir_r in range(-radius, radius+1):
+            for dir_c in range(-radius, radius+1):
+                corr_r, corr_c = r + dir_r, c + dir_c
+                if torus:
+                    corr_r %= m
+                    corr_c %= n
+                elif not (0 <= corr_r < m and 0 <= corr_c < n):
+                    continue
+
+                if board[corr_r][corr_c] == EMPTY:
+                    candidates.add((corr_r, corr_c))
+
+    return list(candidates)
+
+
+def evaluate_board(board:list[list],
+                winning_lines: list[list[tuple[int, int]]],
+                current_player:str) -> int:
+    """
+    Evaluation of unblocked winning lines for depth-limited search
+
+    :param board: list[list], A 2D list representing game board
+    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param current_player: str, A sign of player 'x' or '0'
+
+    :return int: A grade of board
+
+    >>> winning_lines = get_winning_lines(3, 3, 3, False)
+    >>> board = [['x', 'x', ''], ['0', '', ''], ['', '', '']]
+    >>> evaluate_board(board, winning_lines, 'x')
+    110
+    >>> evaluate_board(board, winning_lines, '0')
+    -110
+    """
+
+    next_player = X if current_player == O else O
+    grade = 0
+
+    for line in winning_lines:
+        curr_counter = 0
+        next_counter = 0
+        for row, column in line:
+            cell = board[row][column]
+            if cell == current_player:
+                curr_counter += 1
+            elif cell == next_player:
+                next_counter += 1
+
+        if curr_counter > 0 and next_counter == 0:
+            grade += 10 ** curr_counter
+        elif next_counter > 0 and curr_counter == 0:
+            grade -= 10 ** next_counter
+
+    return grade
+
+
+def big_negamax(board:list[list],
+            win_score: int,
+            current_player:str,
+            winning_lines: list[list[tuple[int, int]]],
+            cell_lines:dict[tuple[int, int], list[list[tuple[int, int]]]],
+            cell_priority:list[tuple],
+            valid_symmetries:list[tuple[list, str]],
+            cache_table:dict[str, tuple[int, str]],
+            move:tuple=None,
+            alpha:float=float('-inf'),
+            beta:float=float('inf'),
+            depth:int = 0,
+            max_depth:int = 6,
+            torus:bool = False,
+            pieces_counter: int= 0) -> int:
+    """
+    Alpha-beta cutting with cache table two scenario end of the game and recursive
+    Alpha-beta cuttig allows to shorten the game tree destroying not optimal variation
+    For boards that have bigger than 16 cells. Returns just good move
+
+    :param board: list[list], A 2D list representing game board
+    :param win_score, int, A max grade for turn
+    :param current_player: str, A sign of player 'x' or '0'
+    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+    :param cell_priority: list[list[tuple[int, float]]], A 2D list where each cell is priority tuple
+    :param valid_symmetries: list[list], A list of lists with transformed board
+    :param cache_table: dict[str, tuple[int, str]], A dict with canon positon as key
+    and tuple of limit and grade as value
+    :param move: tuple[int, int], A move on board represented with tuple,
+    at the start of the game is None
+    :param alpha: float, A lower bound of grading, at the start of the game is float('-inf')
+    :param beta: float, An upper bound of grading, at the start of the game is float('inf')
+    :param depth: int, A counter to make wins with less number of turns priority
+    or make losing as long as possible
+
+    :return: int, A grade of good played game
+
+    >>> winning_lines = get_winning_lines(5, 5, 4, False)
+    >>> cell_lines = build_lines_by_cell(5, 5, winning_lines)
+    >>> priorities = get_cell_priority(5, 5, winning_lines)
+    >>> valid_symmetries = symmetry_group(5, 5, False)
+    >>> midgame_board = [
+    ...     ['x', 'x', 'x', '', ''],
+    ...     ['0', '0', '0', '', ''],
+    ...     ['', '', '', '', ''],
+    ...     ['', '', '', '', ''],
+    ...     ['', '', '', '', ''],
+    ... ]
+    >>> win_score = 5 * 5 * 1000
+    >>> cache_table = {}
+    >>> big_negamax(
+    ...     midgame_board, win_score, 'x', winning_lines,
+    ...     cell_lines, priorities, valid_symmetries, cache_table,
+    ...     max_depth=2, pieces_counter=6
+    ... )
+    24999
+    """
+
+    if check_win(board, cell_lines, move):
+        return -(win_score - depth)
+
+    if depth >= max_depth:
+        return evaluate_board(board, winning_lines, current_player)
+
+    remaining = max_depth - depth
+
+    if pieces_counter < 3:
+        canon = cannonizer(board, valid_symmetries, current_player)
+    else:
+        canon = ''.join(cell if cell else '.' for cell in to_flat(board)) + current_player
+
+    end_threshhold = win_score // 2
+
+    if canon in cache_table:
+        cache_grade, flag, cached_remaining = cache_table[canon]
+        if cached_remaining >= remaining:
+            if cache_grade > end_threshhold:
+                cache_grade -= depth
+            elif cache_grade < -end_threshhold:
+                cache_grade += depth
+
+            if flag == 'UPPERBOUND':
+                beta = min(beta, cache_grade)
+            if flag == 'LOWERBOUND':
+                alpha = max(alpha, cache_grade)
+            if flag == 'EXACT':
+                return cache_grade
+
+            if alpha >= beta:
+                return cache_grade
+
+    s_alpha = alpha
+
+    if pieces_counter < 3:
+        stabilizer_list = is_invariant(board, valid_symmetries)
+        legal_moves = get_move_orbits(board, stabilizer_list)
+    else:
+        legal_moves = get_move_candidates(board, torus)
+
+    if not legal_moves:
+        return 0
+
+    legal_moves.sort(key=lambda pos: cell_priority[pos[0]][pos[1]], reverse=True)
+    best_grade = float('-inf')
+    next_player = X if current_player == O else O
+
+    for next_move in legal_moves:
+        row, col = next_move
+
+        board[row][col] = current_player
+
+        grade  = -big_negamax(board,
+                    win_score,
+                    next_player,
+                    winning_lines,
+                    cell_lines,
+                    cell_priority,
+                    valid_symmetries,
+                    cache_table,
+                    next_move,
+                    -beta,
+                    -alpha,
+                    depth+1,
+                    max_depth,
+                    torus,
+                    pieces_counter+1)
+
+        board[row][col] = EMPTY
+
+        alpha = max(alpha, grade)
+        best_grade = max(best_grade, grade)
+
+        if alpha >= beta:
+            break
+
+    copy_grade = best_grade
+
+    if copy_grade > end_threshhold:
+        copy_grade += depth
+    elif copy_grade < -end_threshhold:
+        copy_grade -= depth
+
+    if s_alpha >= best_grade:
+        flag = 'UPPERBOUND'
+    elif best_grade >= beta:
+        flag = 'LOWERBOUND'
+    else:
+        flag = 'EXACT'
+
+    cache_table[canon] = (copy_grade, flag, remaining)
 
     return best_grade
 
@@ -419,7 +692,7 @@ def get_winning_lines(m:int, n:int, k:int, torus:bool) -> list[tuple]:
     :param m: int, A height of a board
     :param n: int, A width of a board
     :param k: int, A number of signs to win
-    :param torus, bool, If false default else for torus
+    :param torus: bool, If false default else for torus
 
     :return: list[tuple], A result of called winning_lines
     """
@@ -430,11 +703,12 @@ def get_winning_lines(m:int, n:int, k:int, torus:bool) -> list[tuple]:
     return winning_lines_basic(m, n, k)
 
 
-def get_bot_move(board:list[list],
+def get_small_bot_move(board:list[list],
             bot_symbol:str,
             cache_table:dict[str, tuple[int, str]],
             valid_symmetries:list[list],
-            winning_lines:list[list[tuple]]
+            cell_lines:dict[tuple[int, int], list[list[tuple[int, int]]]],
+            cell_priority:list[list[tuple[int, float]]]
             ) -> tuple[int, int]:
     """
     Handler of exectution of negamax
@@ -460,7 +734,6 @@ def get_bot_move(board:list[list],
     if not legal_moves:
         return None
 
-    cell_priority = get_cell_priority(m, n, winning_lines)
     legal_moves.sort(key=lambda pos: cell_priority[pos[0]][pos[1]], reverse=True)
 
     best_grade = float('-inf')
@@ -473,10 +746,10 @@ def get_bot_move(board:list[list],
         r, c = move
         board[r][c] = bot_symbol
 
-        grade = -negamax(board,
+        grade = -small_negamax(board,
                 win_score,
                 player_symbol,
-                winning_lines,
+                cell_lines,
                 cell_priority,
                 valid_symmetries,
                 cache_table,
@@ -497,10 +770,148 @@ def get_bot_move(board:list[list],
     return best_move
 
 
+def get_big_bot_move(board:list[list],
+            bot_symbol:str,
+            valid_symmetries:list[list],
+            winning_lines,
+            cell_lines:dict[tuple[int, int], list[list[tuple[int, int]]]],
+            cell_priority:list[list[tuple[int, float]]],
+            torus:bool,
+            time_limit:float=1.5,
+            max_depth:int = 6
+            ) -> tuple[int, int]:
+    """
+    Handler of exectution of big negamax
+
+    :param board: list[list], A 2D list representing game board
+    :param bot_symbol: str, A sign of bot 'x' or '0'
+    :param cache_table: dict[str, tuple[int, str]], A dict with a key as string
+    of smallest lexographical position and tuple as value
+    with grade of the position and type of the grading 
+    :param valid_symmetries: list[list], A list of lists with transformed board
+    :param winning_lines: list[list[tuple]], A list of winning lines represented with coordinates
+
+    :return: int, A result of negamax
+
+    """
+    m, n = len(board), len(board[0])
+
+    win_score = n * m * 1000
+    flatten_board = to_flat(board)
+    pieces_counter = flatten_board.count(X) + flatten_board.count(O)
+
+    if pieces_counter < 3:
+        stabilizer_list = is_invariant(board, valid_symmetries)
+        legal_moves = get_move_orbits(board, stabilizer_list)
+    else:
+        legal_moves = get_move_candidates(board, torus)
+
+    if not legal_moves:
+        return None
+
+    if len(legal_moves) == 1:
+        return legal_moves[0]
+
+    legal_moves.sort(key=lambda pos: cell_priority[pos[0]][pos[1]], reverse=True)
+    player_symbol = X if bot_symbol == O else O
+
+    for move in legal_moves:
+        row, column = move
+        board[row][column] = bot_symbol
+        if check_win(board, cell_lines, move):
+            board[row][column] = EMPTY
+            return move
+        board[row][column] = EMPTY
+
+    for move in legal_moves:
+        row, column = move
+        board[row][column] = player_symbol
+        if check_win(board, cell_lines, move):
+            board[row][column] = EMPTY
+            return move
+        board[row][column] = EMPTY
+
+    start_time = time.perf_counter()
+    best_move = legal_moves[0]
+
+    for limit in range(1, max_depth+1):
+        if time.perf_counter() - start_time >= time_limit:
+            break
+
+        current = best_move
+        best_grade = float('-inf')
+        alpha = float('-inf')
+        beta = float('inf')
+
+        cache_table = {}
+        sort = [best_move] + [move for move in legal_moves if move != best_move]
+
+        for move in sort:
+            if time.perf_counter() - start_time >= time_limit:
+                return best_move
+            r, c = move
+            board[r][c] = bot_symbol
+
+            grade = -big_negamax(board,
+                    win_score,
+                    player_symbol,
+                    winning_lines,
+                    cell_lines,
+                    cell_priority,
+                    valid_symmetries,
+                    cache_table,
+                    move=move,
+                    alpha=-beta,
+                    beta=-alpha,
+                    depth=1,
+                    max_depth=limit,
+                    torus=torus,
+                    pieces_counter=pieces_counter + 1
+                    )
+
+            board[r][c] = EMPTY
+
+            if best_grade < grade:
+                best_grade = grade
+                current = move
+            alpha = max(alpha, grade)
+
+        best_move = current
+        if best_grade >= win_score - limit:
+            break
+
+    return best_move
+
+
+def get_bot_move(
+    board: list[list],
+    bot_symbol: str,
+    cache_table: dict,
+    valid_symmetries: list[list[int]],
+    cell_lines: dict,
+    cell_priority,
+    winning_lines: list[list[tuple[int, int]]],
+    torus: bool = False,
+) -> tuple[int, int] | None:
+    """
+    Handler of getting move from bot on different sizes of boards 
+    """
+    m, n = len(board), len(board[0])
+
+    if m * n <= 16:
+        return get_small_bot_move(
+            board, bot_symbol, cache_table, valid_symmetries, cell_lines, cell_priority
+        )
+
+    return get_big_bot_move(
+        board, bot_symbol, valid_symmetries, winning_lines, cell_lines, cell_priority, torus=torus,
+    )
+
+
 def naive_negamax(board:list[list],
             win_score: int,
             current_player:str,
-            winninng_lines:list[list[tuple]],
+            cell_lines:list[list[tuple]],
             move:tuple=None,
             depth:int = 0) -> int:
     """
@@ -518,7 +929,7 @@ def naive_negamax(board:list[list],
     :return: int, A grade of ideal played game
     """
 
-    if check_win(board, winninng_lines, move):
+    if check_win(board, cell_lines, move):
         return -(win_score - depth)
 
     legal_moves = [
@@ -543,7 +954,7 @@ def naive_negamax(board:list[list],
         grade = -naive_negamax(board,
                     win_score,
                     next_player,
-                    winninng_lines,
+                    cell_lines,
                     next_move,
                     depth+1)
 
@@ -567,17 +978,18 @@ def verify_bot(board:list[list],
     winning_lines = get_winning_lines(m, n, k, torus)
     valid_symmetries = symmetry_group(m, n, torus)
     cell_priority = get_cell_priority(m, n, winning_lines)
+    cell_lines = build_lines_by_cell(m, n, winning_lines)
     cache_table = {}
 
     naive = naive_negamax(deepcopy(board),
                   win_score,
                   player,
-                  winning_lines)
+                  cell_lines)
 
-    algo = negamax(deepcopy(board),
+    algo = small_negamax(deepcopy(board),
                    win_score,
                    player,
-                   winning_lines,
+                   cell_lines,
                    cell_priority,
                    valid_symmetries,
                    cache_table,
@@ -585,11 +997,13 @@ def verify_bot(board:list[list],
 
     assert naive == algo, f"Score mismatch: {algo} != {naive}"
 
-    bot_move = get_bot_move(deepcopy(board),
+    bot_move = get_small_bot_move(deepcopy(board),
                             player,
                             cache_table,
                             valid_symmetries,
-                            winning_lines)
+                            cell_lines,
+                            cell_priority,
+                            )
 
     assert bot_move is not None, "Bot returned on not finished board"
 
@@ -603,7 +1017,7 @@ def verify_bot(board:list[list],
     score = -naive_negamax(test_board,
                            win_score,
                            next_player,
-                           winning_lines,
+                           cell_lines,
                            bot_move,
                            1
                            )

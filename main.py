@@ -10,6 +10,8 @@ from config import (
 from bot import (
     get_winning_lines,
     get_bot_move,
+    build_lines_by_cell,
+    get_cell_priority
 )
 
 from symmetry_group import symmetry_group
@@ -39,6 +41,8 @@ def main() -> None:
     m, n, k, torus, board, player_symbol = result
 
     winning_lines = get_winning_lines(m, n, k, torus)
+    cell_lines = build_lines_by_cell(m, n, winning_lines)
+    cell_priority = get_cell_priority(m, n, winning_lines)
     valid_symmetries = symmetry_group(m, n, torus)
 
     bot_symbol = O if player_symbol == X else X
@@ -59,8 +63,15 @@ def main() -> None:
             r, c = coor
             board[r][c] = player_symbol
         else:
-            r_bot, c_bot = get_bot_move(board, bot_symbol, cache_table,
-                                    valid_symmetries, winning_lines)
+            r_bot, c_bot = get_bot_move(board,
+                                        bot_symbol,
+                                        cache_table,
+                                        valid_symmetries,
+                                        cell_lines,
+                                        cell_priority,
+                                        winning_lines,
+                                        torus)
+
             board[r_bot][c_bot] = bot_symbol
 
         turn = O if turn == X else X

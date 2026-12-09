@@ -3,7 +3,12 @@ graphic interface. TEST
 '''
 import tkinter as tk
 from tkinter import messagebox
-from bot import (get_winning_lines, get_bot_move)
+from bot import (
+    build_lines_by_cell,
+    get_bot_move,
+    get_cell_priority,
+    get_winning_lines,
+)
 from symmetry_group import symmetry_group
 from rules import check_game
 from interface import (create_board, input_validation)
@@ -35,6 +40,7 @@ def new_game():
         messagebox.showerror('Error', res)
         return
     m, n, k, player, board_type = res
+    torus = board_type == 'torus'
     state['board'] = create_board(m, n)
 
     for w in the_game.winfo_children():
@@ -52,15 +58,27 @@ def new_game():
 
     state['player'] = player
     state['bot_symbol'] = O if player == X else X
-    state['winning_lines'] = get_winning_lines(m, n, k, board_type == 'torus')
-    state['valid_symmetries'] = symmetry_group(m, n, board_type == 'torus')
+    winning_lines = get_winning_lines(m, n, k, torus)
+    state['winning_lines'] = winning_lines
+    state['cell_lines'] = build_lines_by_cell(m, n, winning_lines)
+    state['cell_priority'] = get_cell_priority(m, n, winning_lines)
+    state['valid_symmetries'] = symmetry_group(m, n, torus)
     state['cache_table'] = {}
 
     show(bot, bot_set)
     if player == O:
-        move = get_bot_move(state['board'], state['bot_symbol'], state['cache_table'],
-                            state['valid_symmetries'], state['winning_lines'])
-        put(move[0], move[1], state['bot_symbol'])
+        move = get_bot_move(
+            state['board'],
+            state['bot_symbol'],
+            state['cache_table'],
+            state['valid_symmetries'],
+            state['cell_lines'],
+            state['cell_priority'],
+            state['winning_lines'],
+            state['torus'],
+        )
+        if move is not None:
+            put(move[0], move[1], state['bot_symbol'])
 
 
 def put(r, c, symbol):
@@ -90,12 +108,22 @@ def click_ttt(r, c):
     if state['board'][r][c] != EMPTY:
         return
     put(r, c, state['player'])
-    move = get_bot_move(state['board'], state['bot_symbol'], state['cache_table'],
-                        state['valid_symmetries'], state['winning_lines'])
-    put(move[0], move[1], state['bot_symbol'])
     if game_over():
         return
-    game_over()
+
+    move = get_bot_move(
+        state['board'],
+        state['bot_symbol'],
+        state['cache_table'],
+        state['valid_symmetries'],
+        state['cell_lines'],
+        state['cell_priority'],
+        state['winning_lines'],
+        state['torus'],
+    )
+    if move is not None:
+        put(move[0], move[1], state['bot_symbol'])
+        game_over()
 
 # ==========================================ROOT
 root = tk.Tk() #main window
