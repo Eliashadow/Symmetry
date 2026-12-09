@@ -216,10 +216,11 @@ def test_bot_transformations():
     assert priorities[1][1] == (4, -0.0)
     assert priorities[1][1] > priorities[0][0] > priorities[0][1]
 
-    assert bot.check_win(b_tl, lines_3x3, None) is False
-    assert bot.check_win(b_tl, lines_3x3, (0, 1)) is False
+    cell_lines = bot.build_lines_by_cell(3, 3, lines_3x3)
+    assert bot.check_win(b_tl, cell_lines, None) is False
+    assert bot.check_win(b_tl, cell_lines, (0, 1)) is False
     win_board = [[X, X, X], [O, O, EMPTY], [EMPTY, EMPTY, EMPTY]]
-    assert bot.check_win(win_board, lines_3x3, (0, 2)) is True
+    assert bot.check_win(win_board, cell_lines, (0, 2)) is True
 
 
 def test_bot():
@@ -247,7 +248,9 @@ def test_bot():
     full_board = [[X, O, X], [X, O, O], [O, X, X]]
     syms = symmetry_group(3, 3, False)
     lines = bot.winning_lines_basic(3, 3, 3)
-    assert bot.get_bot_move(full_board, X, {}, syms, lines) is None
+    cell_lines = bot.build_lines_by_cell(3, 3, lines)
+    priorities = bot.get_cell_priority(3, 3, lines) 
+    assert bot.get_bot_move(full_board, X, {}, syms, cell_lines, priorities, lines) is None
 
 
 def test_counting():
@@ -386,6 +389,7 @@ def test_guitest2():
             assert guitest2.state['player'] == X
             assert guitest2.state['bot_symbol'] == O
             assert len(guitest2.state['board']) == 3
+            assert guitest2.state['torus'] is False
 
             guitest2.click_ttt(1, 1)
             assert guitest2.state['board'][1][1] == X

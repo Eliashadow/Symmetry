@@ -57,6 +57,7 @@ def new_game():
     state['buts'] = buts
 
     state['player'] = player
+    state['torus'] = torus
     state['bot_symbol'] = O if player == X else X
     winning_lines = get_winning_lines(m, n, k, torus)
     state['winning_lines'] = winning_lines
