@@ -7,6 +7,7 @@ from counting import polya_legal_sum, burnside
 from symmetry_group import symmetry_group
 import math
 from counting import burnside, polya, polya_legal_sum
+from datetime import datetime
 
 def symmetry_stats(m, n, torus=False):
     symm_torr = None
@@ -57,5 +58,45 @@ def counting_stats(m: int, n: int, torus: bool = False) -> dict:
     }
 
 
+def bot_stats(bot_logs: list[dict] | None = None) -> dict:
+    """Format bot performance logs per turn for visualization."""
+    turns = []
+    time_naive = []
+    time_opt = []
+    nodes_naive = []
+    nodes_opt = []
 
-# дописати бота
+    if bot_logs:
+        for entry in bot_logs:
+            turns.append(entry.get('turn'))
+            time_naive.append(entry.get('time_naive'))
+            time_opt.append(entry.get('time_opt'))
+            nodes_naive.append(entry.get('nodes_naive'))
+            nodes_opt.append(entry.get('nodes_opt'))
+
+    return {
+        'turns': turns,
+        'time_naive': time_naive,
+        'time_opt': time_opt,
+        'nodes_naive': nodes_naive,
+        'nodes_opt': nodes_opt,
+    }
+
+
+def get_session_analytics(
+    m: int,
+    n: int,
+    k: int,
+    torus: bool = False,
+    bot_logs: list[dict] | None = None,
+) -> dict:
+    """Aggregate all analytics metrics for a game session."""
+    session_id = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+    return {
+        'session_id': session_id,
+        'board': {'m': m, 'n': n, 'k': k, 'torus': torus},
+        'symmetry': symmetry_stats(m, n, torus),
+        'bfs': bfs_stats(m, n, k, torus),
+        'counting': counting_stats(m, n, torus),
+        'bot': bot_stats(bot_logs),
+    }
