@@ -603,7 +603,7 @@ Text('TIC-TAC-TOE',color=TEXT, parent=menu, origin=(0, 0), y=.3, scale=2)
 #
 Button(color=BUTTON, text='PLAY', parent=menu,\
      scale=(.5, .08), y=.12, on_click=lambda: show(bot_set, menu))
-Button(color=BUTTON,text='calculate', parent=menu, scale=(.5, .08), y=.02, on_click=open_calc) #add. lol
+Button(color=BUTTON,text='calculate', parent=menu, scale=(.5, .08), y=.02, on_click=open_calc)
 Button(color=BUTTON,text='data', parent=menu, scale=(.5, .08), y=-.08, on_click=open_data)
 Button(color=BUTTON,text='quit', parent=menu, scale=(.5, .08), y=-.18, on_click=application.quit)
 #
@@ -667,8 +667,21 @@ tab_content = Entity(parent=data) #what the chosen tab shows
 
 
 # ==========================================START
-show(menu)
-app.run()
+def run_gui(m: int = 3, n: int = 3, k: int = 3, player: str = X, torus: bool = False) -> None:
+    """
+    Start gui for main
+    """
+    text_m.text = str(m)
+    text_n.text = str(n)
+    text_k.text = str(k)
+    x_o.value = player
+    t_b.value = 'torus' if torus else 'board'
+    show(menu)
+    app.run()
+
+
+if __name__ == '__main__':
+    run_gui()
 
 #more: make valid bg frames and positions
 #AND COLORS

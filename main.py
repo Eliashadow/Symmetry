@@ -1,6 +1,7 @@
 '''
 Main module
 '''
+import sys
 
 from config import (
     X,
@@ -38,7 +39,13 @@ def main() -> None:
         print(result)
         return
 
-    m, n, k, torus, board, player_symbol = result
+    m, n, k, torus, board, player_symbol, is_gui = result
+
+    if is_gui:
+        sys.argv = [sys.argv[0]]
+        import guigui
+        guigui.run_gui(m, n, k, player_symbol, torus)
+        return
 
     winning_lines = get_winning_lines(m, n, k, torus)
     cell_lines = build_lines_by_cell(m, n, winning_lines)
@@ -48,7 +55,6 @@ def main() -> None:
     bot_symbol = O if player_symbol == X else X
     turn = X
     cache_table = {}
-
     analytics.cli_analytics()
 
     while check_game(board, winning_lines) == 'ongoing':

@@ -34,8 +34,8 @@ def input_validation(m:int|str,
     :param n: int|str, A width of a board
     :param k: int|str, A number of signs to win
     :param board_type: str, A board type or default or torus
-
-    :return: tuple[bool, str | tuple[int, int, int, str]], A tuple with result of validation
+    :param is_gui: bool, A setting for GUI
+    :return: tuple[bool, str | tuple[int, int, int, str, bool]], A tuple with result of validation
     and cleaned values or error
     '''
 
@@ -100,18 +100,18 @@ def get_input() -> tuple[bool, tuple[int, int, int, str, str] | str]:
                          help=f"Player's sign({X} , {O}) by default {X}")
     parser.add_argument('-b', '--board', type=str, default='default',
                          help='Mode of the game(default, torus) by default default')
+    parser.add_argument('-g', '--gui', action='store_true', help='start gui')
 
     args = parser.parse_args()
 
     m, n, k = args.rows, args.columns, args.line
     player, board_type = args.player.lower(), args.board.lower()
-
     success, result = input_validation(m, n, k, player, board_type)
 
     if not success:
         return (False, result)
 
-    return (True, result)
+    return (True, (*result, args.gui))
 
 
 def get_move(board:list[list]) -> tuple[bool, tuple[int, int]]:
@@ -153,7 +153,7 @@ def create_board(m:int, n:int) -> list[list]:
     return board
 
 
-def settings() -> tuple[bool, str | tuple[int, int, int, bool, list, str]]:
+def settings() -> tuple[bool, str | tuple[int, int, int, bool, list, str, bool]]:
     """
     Handles settings of the game
 
@@ -164,11 +164,11 @@ def settings() -> tuple[bool, str | tuple[int, int, int, bool, list, str]]:
     if not success:
         return (False, result)
 
-    m, n, k, player_symbol, board_type = result
+    m, n, k, player_symbol, board_type, is_gui = result
     torus = board_type == 'torus'
     board = create_board(m, n)
 
-    return (True, (m, n, k, torus, board, player_symbol))
+    return (True, (m, n, k, torus, board, player_symbol, is_gui))
 
 
 def print_board(board:list[list]) -> None:

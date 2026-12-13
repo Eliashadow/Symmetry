@@ -93,11 +93,11 @@ def test_interface_io():
     assert board[1][0] == EMPTY
 
     with patch.object(sys, 'argv', ['main.py', '-m', '4', '-n', '5', '-k', '3', '-p', '0', '-b', 'torus']):
-        assert interface.get_input() == (True, (4, 5, 3, O, 'torus'))
+        assert interface.get_input() == (True, (4, 5, 3, O, 'torus', False))
         ok, res = interface.settings()
         assert ok is True
-        m, n, k, torus, new_board, player = res
-        assert (m, n, k, torus, player) == (4, 5, 3, True, O)
+        m, n, k, torus, new_board, player, is_gui = res
+        assert (m, n, k, torus, player, is_gui) == (4, 5, 3, True, O, False)
         assert len(new_board) == 4 and len(new_board[0]) == 5
 
     with patch.object(sys, 'argv', ['main.py', '-m', '2', '-b', 'torus']):
