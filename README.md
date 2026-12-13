@@ -7,13 +7,13 @@ First-year Computer Science students, Applied Sciences Faculty, Ukrainian Cathol
 
 <table>
   <tr>
-    <td align="left">
+    <td align="center" colspan="3">
       <img src="https://github.com/Eliashadow.png" width="120" style="border-radius:50%"><br>
       <a href="https://github.com/Eliashadow"><b>@Eliashadow</b></a><br>
       <b>Marko-Tadei Bobko</b><br>
       Negamax engines
     </td>
-    <td align="right">
+    <td align="center" colspan="3">
       <img src="https://github.com/kasha11111010111.png" width="120" style="border-radius:50%"><br>
       <a href="https://github.com/kasha11111010111"><b>@kasha11111010111</b></a><br>
       <b>Viktoriia Hrebeniuk</b><br>
@@ -22,19 +22,19 @@ First-year Computer Science students, Applied Sciences Faculty, Ukrainian Cathol
   </tr>
 
   <tr>
-    <td align="left">
+    <td align="center" colspan="2">
       <img src="https://github.com/viktoriadudych.png" width="120" style="border-radius:50%"><br>
       <a href="https://github.com/viktoriadudych"><b>@viktoriadudych</b></a><br>
       <b>Viktoriia Dudych</b><br>
       Plots, work with input
     </td>
-    <td align="center">
+    <td align="center" colspan="2">
       <img src="https://github.com/lancenott.png" width="120" style="border-radius:50%"><br>
       <a href="https://github.com/lancenott"><b>@lancenott</b></a><br>
       <b>Andrii Chaiuk</b><br>
       BFS, math side of analytics.py
     </td>
-    <td align="right">
+    <td align="center" colspan="2">
       <img src="https://github.com/sixzerx.png" width="120" style="border-radius:50%"><br>
       <a href="https://github.com/sixzerx"><b>@sixzerx</b></a><br>
       <b>Oleh Tynskii</b><br>
