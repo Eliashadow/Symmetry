@@ -264,7 +264,7 @@ def make_board(m_, n):
         for c in range(n):
             row.append(make_cell(r, c, (c - (n-1)/2, (m-1)/2 - r, 0), .9))
         buts.append(row)
-    camera.position = (0, 0, -max(m, n) * 3.2)
+    camera.position = (0, 0, -max(m_, n) * 3.2)
     return buts
 
 
@@ -510,7 +510,7 @@ window.color = BG
 # ==========================================MENU
 menu = Entity(parent=camera.ui)
 #
-Text('TIC TAC TOE',color=TEXT, parent=menu, origin=(0, 0), y=.3, scale=2)
+Text('TIC-TAC-TOE',color=TEXT, parent=menu, origin=(0, 0), y=.3, scale=2)
 #
 Button(color=BUTTON, text='PLAY', parent=menu,\
      scale=(.5, .08), y=.12, on_click=lambda: show(bot_set, menu))
