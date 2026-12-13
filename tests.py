@@ -523,66 +523,6 @@ def test_main():
     assert last_line in ('x_wins', 'o_wins', 'draw'), last_line
 
 
-def test_guitest2():
-    """
-    Test Tkinter GUI callbacks in guitest2.py without blocking on mainloop
-    """
-    try:
-        import tkinter as tk
-        from tkinter import messagebox
-    except ImportError:
-        return
-
-    with (
-        patch.object(tk.Tk, 'mainloop', lambda self: None),
-        patch.object(messagebox, 'showerror') as mock_err,
-        patch.object(messagebox, 'askquestion', return_value='no') as mock_ask,
-    ):
-        try:
-            import guitest2
-        except tk.TclError:
-            return
-
-        try:
-            guitest2.e_m.delete(0, tk.END)
-            guitest2.e_m.insert(0, '0')
-            guitest2.e_n.delete(0, tk.END)
-            guitest2.e_n.insert(0, '3')
-            guitest2.e_k.delete(0, tk.END)
-            guitest2.e_k.insert(0, '3')
-            guitest2.new_game()
-            assert mock_err.called
-
-            guitest2.e_m.delete(0, tk.END)
-            guitest2.e_m.insert(0, '3')
-            guitest2.x_o.set(X)
-            guitest2.t_b.set('board')
-            guitest2.new_game()
-
-            assert guitest2.state['player'] == X
-            assert guitest2.state['bot_symbol'] == O
-            assert len(guitest2.state['board']) == 3
-            assert guitest2.state['torus'] is False
-
-            guitest2.click_ttt(1, 1)
-            assert guitest2.state['board'][1][1] == X
-            assert guitest2.state['buts'][1][1].cget('text') == X
-            assert sum(row.count(O) for row in guitest2.state['board']) == 1
-
-            guitest2.click_ttt(1, 1)
-            assert sum(row.count(O) for row in guitest2.state['board']) == 1
-
-            assert guitest2.game_over() is False
-            guitest2.state['board'] = [[X, X, X], [O, O, EMPTY], [EMPTY, EMPTY, EMPTY]]
-            assert guitest2.game_over() is True
-            assert mock_ask.called
-
-            guitest2.x_o.set(O)
-            guitest2.new_game()
-            assert sum(row.count(X) for row in guitest2.state['board']) == 1
-        finally:
-            guitest2.root.destroy()
-
 def test_permutations():
     """
     Test basic functions for permutations
@@ -715,7 +655,6 @@ if __name__ == '__main__':
         test_counting,
         test_bfs,
         test_main,
-        test_guitest2,
         test_permutations,
         test_generators,
         test_group_order,

@@ -13,7 +13,14 @@ from rules import (get_winning_lines, build_lines_by_cell, get_cell_priority)
 from symmetry_group import symmetry_group
 from interface import (create_board, input_validation)
 from config import (X, O, EMPTY)
-
+from analytics import (
+    get_naive_bot_move,
+    get_session_analytics,
+    plot_bot_time,
+    plot_compression,
+    plot_polya,
+    plot_torus,
+)
 
 # ==========================================GLOBAL
 state = {"games":{}}
@@ -364,8 +371,10 @@ def new_game():
     state['mode'] = mode
     state['turn'] = X
     state['start'] = perf_counter()
-    state["games"][state["game_n"]] = {'m': m, 'n': n, 'k': k, 'player': player, 'mode': mode,
-                                       'board_type': board_type, 'moves': []}
+    state["games"][state["game_n"]] = {
+        'm': m, 'n': n, 'k': k, 'player': player, 'mode': mode,
+        'board_type': board_type, 'moves': [], 'bot_logs': []
+    }
     game_label.text = f'Game: {state["game_n"]}'
     who_plays.text = turn_text() if mode == 'pvp' else f'you: {player}   bot: {state["bot_symbol"]}'
     retry_btn.enabled = False
@@ -379,11 +388,30 @@ def bot_turn():
     '''
     bot makes move
     '''
+    g = state['games'][state['game_n']]
+    m, n = g['m'], g['n']
+
+    t0 = perf_counter()
 
     move = get_bot_move(state['board'], state['bot_symbol'], state['cache_table'],
                         state['valid_symmetries'], state['cell_lines'], state['cell_priority'],
                         state['winning_lines'], state['torus'])
+
+    time_diff = perf_counter() - t0
+
+    time_naive = None
+    if m * n <= 9:
+        board_copy = [row[:] for row in state['board']]
+        t1 = perf_counter()
+        get_naive_bot_move(board_copy, state['bot_symbol'], state['cell_lines'])
+        time_naive = perf_counter() - t1
+
     if move:
+        g['bot_logs'].append({
+            'turn': len(g['moves']) + 1,
+            'time_diff': time_diff,
+            'time_naive': time_naive,
+        })
         put(move[0], move[1], state['bot_symbol'])
     return move
 
@@ -507,6 +535,67 @@ def lazy():
 app = Ursina(title='test', size=(600, 600), editor_ui_enabled=False) #main window
 window.color = BG
 
+# ==========================================CALC
+calc = Entity(parent=camera.ui, enabled=False)
+Text('analytics', color=TEXT, parent=calc, origin=(0, 0), y=.45, scale=1.5)
+Button(color=BUTTON, text='quit', parent=calc, scale=(.15, .06), x=-.38, y=.44,
+       on_click=lambda: show(menu, calc))
+calc_tabs = Entity(parent=calc)
+calc_content = Entity(parent=calc)
+calc_plot = Entity(parent=calc)
+
+
+def show_plot(key, paths):
+    for e in calc_plot.children[:]:
+        destroy(e)
+    img = Image.open(paths[key])
+    w, h = img.size
+    ratio = min(.92 / w, .56 / h)
+    Entity(parent=calc_plot, model='quad', texture=Texture(img),
+           scale=(w * ratio, h * ratio), y=-.03)
+
+
+def open_calc():
+    for e in calc_tabs.children[:] + calc_content.children[:] + calc_plot.children[:]:
+        destroy(e)
+    show(calc, menu)
+
+    if state['games']:
+        last_id = max(state['games'])
+        g = state['games'][last_id]
+        m, n, k = g['m'], g['n'], g['k']
+        torus = g['board_type'] == 'torus'
+        bot_logs = g.get('bot_logs', [])
+        header = f'game {last_id}: {g["board_type"]} {m}x{n}, k={k}'
+    else:
+        m, n, k, torus, bot_logs = 3, 3, 3, False, None
+        header = 'default: board 3x3, k=3 (play vs bot for session logs)'
+
+    stats = get_session_analytics(m, n, k, torus=torus, bot_logs=bot_logs)
+    paths = {
+        'bot time': plot_bot_time(stats),
+        'polya': plot_polya(stats),
+        'compression': plot_compression(stats),
+        'torus': plot_torus(stats),
+    }
+
+    sym = stats['symmetry']
+    cnt = stats['counting']
+    order = sym['torus_order'] if torus else sym['board_order']
+    footer = f'|G|={order}   burnside: {cnt["burnside"]}   polya legal: {cnt["polya_legal"]}'
+    if stats['bfs']:
+        b_raw = stats['bfs']['without_symmetry']['positions']
+        b_sym = stats['bfs']['with_symmetry']['positions']
+        footer += f'   bfs: {b_raw} -> {b_sym}'
+
+    Text(header, parent=calc_content, origin=(0, 0), y=.30, color=TEXT, scale=.85)
+    Text(footer, parent=calc_content, origin=(0, 0), y=-.38, color=TEXT, scale=.8)
+
+    tabs = ButtonGroup(['bot time', 'polya', 'compression', 'torus'], default='bot time',
+                       parent=calc_tabs, x=-.34, y=.37)
+    tabs.on_value_changed = lambda: show_plot(tabs.value, paths)
+    show_plot('bot time', paths)
+
 # ==========================================MENU
 menu = Entity(parent=camera.ui)
 #
@@ -514,7 +603,7 @@ Text('TIC-TAC-TOE',color=TEXT, parent=menu, origin=(0, 0), y=.3, scale=2)
 #
 Button(color=BUTTON, text='PLAY', parent=menu,\
      scale=(.5, .08), y=.12, on_click=lambda: show(bot_set, menu))
-Button(color=BUTTON,text='calculate', parent=menu, scale=(.5, .08), y=.02, on_click=lazy) #add. lol
+Button(color=BUTTON,text='calculate', parent=menu, scale=(.5, .08), y=.02, on_click=open_calc) #add. lol
 Button(color=BUTTON,text='data', parent=menu, scale=(.5, .08), y=-.08, on_click=open_data)
 Button(color=BUTTON,text='quit', parent=menu, scale=(.5, .08), y=-.18, on_click=application.quit)
 #
@@ -564,11 +653,6 @@ Button(color=BUTTON,text='quit', parent=bot, scale=(.15, .06), x=-.38, y=.44, on
 board3d = Entity(enabled=False)
 state['tex'] = {X: make_texture(X), O: make_texture(O)}
 
-# ==========================================CALC
-#cool visu should be here
-#waitin for dattttaaaa
-
-
 
 # ==========================================DATA
 data = Entity(parent=camera.ui, enabled=False)
@@ -579,8 +663,6 @@ data_tabs = Entity(parent=data) #tabs live here
 tab_content = Entity(parent=data) #what the chosen tab shows
 
 #really raw stuff need more data
-
-
 
 
 

@@ -4,6 +4,7 @@ Analytical module graphs and other
 import math
 from datetime import datetime
 import time
+import random
 import os
 import matplotlib
 import matplotlib.pyplot as plt
@@ -97,7 +98,7 @@ def bot_stats(bot_logs: list[dict] | None = None) -> dict:
     """Format bot performance logs per turn for visualization."""
     turns = []
     time_naive = []
-    time_opt = []
+    time_diff = []
     nodes_naive = []
     nodes_opt = []
 
@@ -105,14 +106,14 @@ def bot_stats(bot_logs: list[dict] | None = None) -> dict:
         for entry in bot_logs:
             turns.append(entry.get('turn'))
             time_naive.append(entry.get('time_naive'))
-            time_opt.append(entry.get('time_opt'))
+            time_diff.append(entry.get('time_diff'))
             nodes_naive.append(entry.get('nodes_naive'))
             nodes_opt.append(entry.get('nodes_opt'))
 
     return {
         'turns': turns,
         'time_naive': time_naive,
-        'time_opt': time_opt,
+        'time_diff': time_diff,
         'nodes_naive': nodes_naive,
         'nodes_opt': nodes_opt,
     }
@@ -260,10 +261,16 @@ def average_times(m: int, n: int, k: int) -> tuple[float, float]:
                                 cell_lines, priority, lines, False)
             smart.append(time.perf_counter() - start)
         else:
-            if m*n >= 12:
-                print("DUMB BOT DON'T SUPPORT BOARDS WITH 12 OR MORE CELLS")
-                break
-            r, c = get_naive_bot_move(board, O, cell_lines)
+            if m * n < 12:
+                r, c = get_naive_bot_move(board, O, cell_lines)
+            else:
+                empty = [
+                    (row, col)
+                    for row in range(m)
+                    for col in range(n)
+                    if board[row][col] == EMPTY
+                ]
+                r, c = random.choice(empty)
             dumb.append(time.perf_counter() - start)
         board[r][c] = turn
         turn = O if turn == X else X
@@ -281,13 +288,18 @@ def plot_bot_time(stats: dict) -> None:
     bot_data = stats['bot']
     fig, ax = plt.subplots(figsize=(8, 5))
 
-    if bot_data['turns'] and any(t is not None for t in bot_data['time_naive']):
-        ax.plot(bot_data['turns'], bot_data['time_naive'], marker='o', label='Naive bot')
-        ax.plot(bot_data['turns'], bot_data['time_opt'], marker='o', label='Smart bot')
+    if bot_data['turns']:
+        turns = bot_data['turns']
+        if any(t is not None for t in bot_data['time_naive']):
+            naive_safe = [max(t, 1e-6) if t is not None else None for t in bot_data['time_naive']]
+            ax.plot(turns, naive_safe, marker='o', label='Naive bot')
+
+        opt_safe = [max(t, 1e-6) for t in bot_data['time_diff']]
+        ax.plot(turns, opt_safe, marker='o', label='Smart bot')
         ax.set_yscale('log')
         ax.set_xlabel('Turn')
         ax.set_ylabel('Move time, s (log scale)')
-        ax.set_title('Session: Naive bot vs Smart bot')
+        ax.set_title('Session: Bot move time per turn')
     else:
         boards = [(3, 3, 3), (3, 4, 3), (5, 5, 4)]
         labels, smart_times, dumb_times = [], [], []
@@ -312,16 +324,16 @@ def plot_bot_time(stats: dict) -> None:
 
 # ---------- plot 2: Polya orbits for all (a, b) ----------
 
-
 def plot_polya(stats: dict) -> None:
     """
     Plot 2: heatmap of orbits for every (a, b), 3x3 board and 3x3 torus.
     """
     session = stats['session_id']
     m, n = stats['board']['m'], stats['board']['n']
-    if m * n > 16:
-        print("BOT DOESN'T WORK ON SYMMETRIES ON BOARDS BIGGER THAN 16 CELLS")
-        return
+    fallback = False
+    if m * n > 16 or m < 3 or n < 3:
+        m, n = 3, 3
+        fallback = True
     total_cells = m * n
 
     fig, axes = plt.subplots(1, 2, figsize=(13, 6))
@@ -329,7 +341,7 @@ def plot_polya(stats: dict) -> None:
         group = symmetry_group(m, n, torus)
         table = orbits_table(group)
 
-        grid = [[0] * (total_cells+1) for _ in range(total_cells+1)]
+        grid = [[0] * (total_cells + 1) for _ in range(total_cells + 1)]
         for (a, b), value in table.items():
             if a + b <= total_cells:
                 grid[b][a] = value
@@ -340,7 +352,8 @@ def plot_polya(stats: dict) -> None:
                 ax.text(a, b, value, ha='center', va='center', fontsize=8)
         ax.set_xlabel('Crosses (a)')
         ax.set_ylabel('Noughts (b)')
-        ax.set_title(('Torus' if torus else 'Normal board') + f' 3x3, |G|={len(group)}')
+        note = ' (scaled)' if fallback else ''
+        ax.set_title(('Torus' if torus else 'Normal board') + f' {m}x{n}{note}, |G|={len(group)}')
     return save(fig, 2, 'polya_orbits', session)
 
 # ---------- plot 3: compression of all moves ----------
@@ -414,6 +427,8 @@ def plot_torus(stats: dict) -> None:
     """
     session = stats['session_id']
     m, n, k = stats['board']['m'], stats['board']['n'], stats['board']['k']
+    if m < 3 or n < 3:
+        m, n, k = 3, 3, 3
     names = ['Normal board', 'Torus']
 
     if m * n <= 12:
