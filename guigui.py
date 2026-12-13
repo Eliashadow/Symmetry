@@ -1,6 +1,8 @@
 '''
-graphic interface on ursina. TEST
+graphic interface on ursina. TESTtttttttt
 '''
+
+#:))))))
 import math
 from time import perf_counter
 from collections import Counter
@@ -50,7 +52,7 @@ def error(text):
     '''
     if error ocurs, messages down below :)))
     '''
-    print_on_screen(text, position=(0, -.44), origin=(0, 0), duration=2)
+    print_on_screen(text, color=WIN_LINE, position=(0, -.44), origin=(0, 0), duration=2)
 
 def step(t, d, o_t, o_t2, k_check=False):
     '''
@@ -127,10 +129,10 @@ def open_tab(v):
     else:
         game_tab(int(v))
 
-
+#!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 def overall_stats():
     """
-    all games together
+    all games together. ADD MORE DATA HERE!!!!!
     """
     games = list(state['games'].values())
     vs_bot = [g for g in games if g['mode'] == 'bot']
@@ -143,14 +145,18 @@ def overall_stats():
     lines = [
         f'games played: {len(games)}',
         '',
-        f'vs bot: {len(vs_bot)}   win {res["win"]}  lose {res["lose"]}  draw {sum(1 for g in vs_bot if g.get("result") == "draw")}   win rate {rate}',
-        f'pvp: {len(pvp)}   player 1 {res["p1"]}  player 2 {res["p2"]}  draw {sum(1 for g in pvp if g.get("result") == "draw")}',
-        f'chose {X}: {sum(1 for g in vs_bot if g["player"] == X)}   chose {O}: {sum(1 for g in vs_bot if g["player"] == O)}',
-        f'board: {sum(1 for g in games if g["board_type"] == "board")}   torus: {sum(1 for g in games if g["board_type"] == "torus")}',
+        f'vs bot: {len(vs_bot)}   win {res["win"]}  lose {res["lose"]}\
+              draw {sum(1 for g in vs_bot if g.get("result") == "draw")}   win rate {rate}',
+        f'pvp: {len(pvp)}   player 1 {res["p1"]}  player 2 {res["p2"]}\
+              draw {sum(1 for g in pvp if g.get("result") == "draw")}',
+        f'chose {X}: {sum(1 for g in vs_bot if g["player"] == X)}\
+               chose {O}: {sum(1 for g in vs_bot if g["player"] == O)}',
+        f'board: {sum(1 for g in games if g["board_type"] == "board")}\
+               torus: {sum(1 for g in games if g["board_type"] == "torus")}',
         f'favourite size: {pm}x{pn}, k={pk} ({times} games)',
         f'average game: {sum(len(g["moves"]) for g in games)/len(games):.1f} moves',
-        f'fastest win vs bot: {min(len(g["moves"]) for g in wins)} moves' if wins else 'fastest win vs bot: -',
-    ]
+        f'fastest win vs bot: {min(len(g["moves"]) for\
+             g in wins)} moves' if wins else 'fastest win vs bot: -',]
     Text('\n'.join(lines), parent=tab_content, origin=(-.5, .5), x=-.45, y=.28, color=TEXT)
 
 
@@ -247,13 +253,13 @@ def turn_text():
     return f'{who} ({state["turn"]}) turn'
 
 
-def make_board(m, n):
+def make_board(m_, n):
     '''
     flat 3d board
     '''
     buts = []
-    Entity(model='cube', scale=(n+n//4, m+m//4, 0.3), parent=board3d, color=BASE, z=.2)
-    for r in range(m):
+    Entity(model='cube', scale=(n+n//4, m_+m_//4, 0.3), parent=board3d, color=BASE, z=.2)
+    for r in range(m_):
         row = []
         for c in range(n):
             row.append(make_cell(r, c, (c - (n-1)/2, (m-1)/2 - r, 0), .9))
@@ -309,7 +315,8 @@ def make_torus(m, n):
                     p0 = i*(parts + 1) + j
                     p1, p2, p3 = p0 + 1, p0 + parts + 1, p0 + parts + 2
                     tris += [p0, p2, p1, p1, p2, p3]
-            cell = Button(parent=board3d, model=Mesh(vertices=verts, triangles=tris, colors=cols, uvs=uvs),
+            cell = Button(parent=board3d, model=Mesh(vertices=verts, triangles=tris,\
+                 colors=cols, uvs=uvs),
                           color=TORUS_CELL, highlight_color=TORUS_HOVER,
                           collider='mesh', double_sided=True, on_click=Func(click_ttt, r, c))
             row.append(cell)
@@ -505,7 +512,8 @@ menu = Entity(parent=camera.ui)
 #
 Text('TIC TAC TOE',color=TEXT, parent=menu, origin=(0, 0), y=.3, scale=2)
 #
-Button(color=BUTTON, text='PLAY', parent=menu, scale=(.5, .08), y=.12, on_click=lambda: show(bot_set, menu))
+Button(color=BUTTON, text='PLAY', parent=menu,\
+     scale=(.5, .08), y=.12, on_click=lambda: show(bot_set, menu))
 Button(color=BUTTON,text='calculate', parent=menu, scale=(.5, .08), y=.02, on_click=lazy) #add. lol
 Button(color=BUTTON,text='data', parent=menu, scale=(.5, .08), y=-.08, on_click=open_data)
 Button(color=BUTTON,text='quit', parent=menu, scale=(.5, .08), y=-.18, on_click=application.quit)
@@ -524,26 +532,33 @@ text_m=Text('3', color=TEXT,parent=bot_set, origin=(0, 0), y=.33)
 text_n=Text('3',color=TEXT, parent=bot_set, origin=(0, 0), y=.25)
 text_k=Text('3',color=TEXT, parent=bot_set, origin=(0, 0), y=.17)
 
-Button(color=BUTTON,text='-', parent=bot_set, scale=.06, x=-.12, y=.33, on_click=lambda: step(text_m, -1, text_n, text_k))
-Button(color=BUTTON,text='+', parent=bot_set, scale=.06, x=.12, y=.33, on_click=lambda: step(text_m, 1, text_n, text_k))
-Button(color=BUTTON,text='-', parent=bot_set, scale=.06, x=-.12, y=.25, on_click=lambda: step(text_n, -1, text_m, text_k))
-Button(color=BUTTON,text='+', parent=bot_set, scale=.06, x=.12, y=.25, on_click=lambda: step(text_n, 1, text_m, text_k))
-Button(color=BUTTON,text='-', parent=bot_set, scale=.06, x=-.12, y=.17, on_click=lambda: step(text_k, -1, text_n, text_m, True))
-Button(color=BUTTON,text='+', parent=bot_set, scale=.06, x=.12, y=.17, on_click=lambda: step(text_k, 1, text_n, text_m, True))
+Button(color=BUTTON,text='-', parent=bot_set,\
+     scale=.06, x=-.12, y=.33, on_click=lambda: step(text_m, -1, text_n, text_k))
+Button(color=BUTTON,text='+', parent=bot_set,\
+     scale=.06, x=.12, y=.33, on_click=lambda: step(text_m, 1, text_n, text_k))
+Button(color=BUTTON,text='-', parent=bot_set,\
+     scale=.06, x=-.12, y=.25, on_click=lambda: step(text_n, -1, text_m, text_k))
+Button(color=BUTTON,text='+', parent=bot_set,\
+     scale=.06, x=.12, y=.25, on_click=lambda: step(text_n, 1, text_m, text_k))
+Button(color=BUTTON,text='-', parent=bot_set,\
+     scale=.06, x=-.12, y=.17, on_click=lambda: step(text_k, -1, text_n, text_m, True))
+Button(color=BUTTON,text='+', parent=bot_set,\
+     scale=.06, x=.12, y=.17, on_click=lambda: step(text_k, 1, text_n, text_m, True))
 
 t_b = ButtonGroup(('torus', 'board'),color=GROUP, default='board', parent=bot_set, x=-.09, y=.07)
 x_o = ButtonGroup((X, O),color=GROUP, default=X, parent=bot_set, x=-.03, y=-.03)
 pvp_bot= ButtonGroup(('bot', 'pvp'),color=GROUP, default='bot', parent=bot_set, x=-.07, y=-.13)
 #
 Button(color=BUTTON,text='play', parent=bot_set, scale=(.3, .08), y=-.27, on_click=new_game)
-Button(color=BUTTON,text='menu', parent=bot_set, scale=(.3, .08), y=-.37, on_click=lambda: show(menu, bot_set))
-#check wether valid input
+Button(color=BUTTON,text='menu', parent=bot_set,\
+     scale=(.3, .08), y=-.37, on_click=lambda: show(menu, bot_set))
 
 # ==========================================BOT
 bot = Entity(parent=camera.ui, enabled=False)
 game_label=Text('', color=TEXT,parent=bot, origin=(0, 0), y=.45, scale=1.5)
 who_plays=Text('', color=TEXT,parent=bot, origin=(0, 0), y=.38, scale=1.2)
-retry_btn=Button(color=BUTTON,text='retry', parent=bot, scale=(.15, .06), x=.38, y=.44, on_click=new_game, enabled=False)
+retry_btn=Button(color=BUTTON,text='retry',\
+     parent=bot, scale=(.15, .06), x=.38, y=.44, on_click=new_game, enabled=False)
 Button(color=BUTTON,text='quit', parent=bot, scale=(.15, .06), x=-.38, y=.44, on_click=quit_game)
 
 board3d = Entity(enabled=False)
@@ -551,17 +566,19 @@ state['tex'] = {X: make_texture(X), O: make_texture(O)}
 
 # ==========================================CALC
 #cool visu should be here
-#prolly with plotly/matplotlib
+#waitin for dattttaaaa
+
 
 
 # ==========================================DATA
 data = Entity(parent=camera.ui, enabled=False)
 Text('data', color=TEXT, parent=data, origin=(0, 0), y=.45, scale=1.5)
-Button(color=BUTTON,text='quit', parent=data, scale=(.15, .06), x=-.38, y=.44, on_click=lambda: show(menu, data))
+Button(color=BUTTON,text='quit',\
+ parent=data, scale=(.15, .06), x=-.38, y=.44, on_click=lambda: show(menu, data))
 data_tabs = Entity(parent=data) #tabs live here
 tab_content = Entity(parent=data) #what the chosen tab shows
 
-
+#really raw stuff need more data
 
 
 
@@ -572,3 +589,5 @@ show(menu)
 app.run()
 
 #more: make valid bg frames and positions
+#AND COLORS
+#and frames
