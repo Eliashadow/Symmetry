@@ -262,7 +262,7 @@ def make_board(m_, n):
     for r in range(m_):
         row = []
         for c in range(n):
-            row.append(make_cell(r, c, (c - (n-1)/2, (m-1)/2 - r, 0), .9))
+            row.append(make_cell(r, c, (c - (n-1)/2, (m_-1)/2 - r, 0), .9))
         buts.append(row)
     camera.position = (0, 0, -max(m_, n) * 3.2)
     return buts
