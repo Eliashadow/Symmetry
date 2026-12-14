@@ -3,7 +3,7 @@
 A modular Python AI engine, combinatorial state analyzer, and CLI/3D GUI client for generalized $m \times n \times k$ grid games (Tic-Tac-Toe, Gomoku, and wrap-around Torus variants). It combines algebraic symmetry group generation, stabilizer orbit pruning, canonical transposition table caching, two-tier alpha-beta Negamax search, Burnside/Pólya enumeration, and automated `matplotlib` analytics.
 
 ## Authors
-First-year Computer Science students, Applied Sciences Faculty, Ukrainian Catholic University (UCU)
+First-year Applied Sciences Faculty students, Ukrainian Catholic University (UCU)
 
 <table>
   <tr>
